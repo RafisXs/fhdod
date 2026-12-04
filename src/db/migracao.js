@@ -27,6 +27,11 @@ async function migrar(pool) {
   const c = await pool.getConnection();
   try {
     await require('../services/seguranca').migrarSeguranca(c);
+    if (await require('./nps').migrarNps(c)) feitos.push('recomendação: notas de 0 a 10');
+    if (!(await temColuna(c, 'avaliacoes', 'contato_ativo'))) {
+      await c.query('ALTER TABLE avaliacoes ADD COLUMN contato_ativo TINYINT(1) NOT NULL DEFAULT 1');
+      feitos.push('contatos: desativação reversível sem apagar telefone ou consentimento');
+    }
     if (!(await temColuna(c, 'avaliacoes', 'privacidade_versao'))) await c.query('ALTER TABLE avaliacoes ADD COLUMN privacidade_versao VARCHAR(32) NULL');
     if (!(await temColuna(c, 'avaliacoes', 'privacidade_aceita_em'))) await c.query('ALTER TABLE avaliacoes ADD COLUMN privacidade_aceita_em DATETIME NULL');
     // ---- 1) Pergunta de recomendação na 3ª posição (versão antiga: estava na 5ª) ----

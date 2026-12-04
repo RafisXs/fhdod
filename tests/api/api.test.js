@@ -90,7 +90,7 @@ test('2. A pesquisa lista os setores e as perguntas', async () => {
   assert.ok(json.setores.length >= 10);
   const rx = json.perguntas.filter((q) => q.setor_id === 'rx');
   assert.ok(rx.length >= 1 && rx.length <= 5, 'no máximo 5 perguntas por setor');
-  assert.equal(rx[2].tipo, 'nps', 'a 3ª pergunta é a recomendação de 1 a 10');
+  assert.equal(rx[2].tipo, 'nps', 'a 3ª pergunta é a recomendação de 0 a 10');
   assert.equal(rx[2].ordem, 3);
   assert.ok(rx.filter((q) => q.tipo === 'nps').length === 1, 'só uma pergunta de recomendação');
 });
@@ -252,7 +252,7 @@ test('11b. Gravação em tempo real: cada resposta vai para o banco na hora e s�
   const q1 = qs[0], qn = qs.find((q) => q.tipo === 'nps'), qp = qs.find((q) => q.tipo === 'positivos');
   assert.equal((await req('PUT', `/api/avaliacoes/${t}/resposta`, { p: q1.id, n: 2 })).status, 200);
   assert.equal((await req('PUT', `/api/avaliacoes/${t}/resposta`, { p: q1.id, n: 5 })).status, 200, 'trocar a resposta funciona');
-  assert.equal((await req('PUT', `/api/avaliacoes/${t}/resposta`, { p: qn.id, n: 11 })).status, 400, 'recomendação só de 1 a 10');
+  assert.equal((await req('PUT', `/api/avaliacoes/${t}/resposta`, { p: qn.id, n: 11 })).status, 400, 'recomendação só de 0 a 10');
   assert.equal((await req('PUT', `/api/avaliacoes/${t}/resposta`, { p: qp.id, v: ['opcao-inventada'] })).status, 400);
   assert.equal((await req('PUT', `/api/avaliacoes/${'0'.repeat(32)}/resposta`, { p: q1.id, n: 3 })).status, 400, 'token desconhecido');
   assert.equal((await req('GET', '/api/admin/avaliacoes', null, gerente)).json.length, antes, 'rascunho não aparece no painel');
@@ -340,7 +340,7 @@ test('11e. Gerente cria um setor novo; ninguém mais pode; o setor já nasce com
   assert.ok(lista.some((x) => x.id === novoSetor && x.ativo === true && x.perguntas === 5), 'todos os perfis leem a lista de setores');
 });
 
-test('11f. Perguntas sem limite de 5: adicionar, reordenar, excluir; a recomendação é protegida', async () => {
+test('11f. Perguntas sem limite de 5: adicionar, reordenar, desativar e reativar; a recomendação é protegida', async () => {
   assert.ok(novoSetor);
   const admNovo = await criarUsuario(gerente, { nome: 'Admin do Setor Novo', email: `admin.novo.${unico}@teste.com`, senha: 'SenhaAdmin#9', papel: 'admin', setor_id: novoSetor });
   assert.equal(admNovo.status, 201, JSON.stringify(admNovo.json));
@@ -377,8 +377,14 @@ test('11f. Perguntas sem limite de 5: adicionar, reordenar, excluir; a recomenda
   const excl = depois.map(velha); excl[2] = { ...excl[2], remover: true }; excl[3] = { ...excl[3], remover: true };
   assert.equal((await req('PUT', `/api/admin/perguntas/${novoSetor}`, { perguntas: excl }, adm)).status, 200);
   depois = (await req('GET', `/api/admin/perguntas/${novoSetor}`, null, adm)).json;
-  assert.equal(depois.length, 8);
-  assert.deepEqual(depois.map((q) => q.ordem), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(depois.length, 10, 'desativação preserva todos os registros');
+  assert.equal(depois.filter(q => q.ativa).length, 8);
+  assert.deepEqual(depois.map((q) => q.ordem), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.ok(excl.filter(q => q.remover).every(q => depois.some(d => d.id === q.id && !d.ativa)));
+  const reativar = depois.map(velha); reativar.forEach(q => { q.ativa = true; });
+  assert.equal((await req('PUT', `/api/admin/perguntas/${novoSetor}`, { perguntas: reativar }, adm)).status, 200);
+  assert.equal((await req('GET', `/api/admin/perguntas/${novoSetor}`, null, adm)).json.filter(q => q.ativa).length, 10);
+  assert.equal((await req('PUT', `/api/admin/perguntas/${novoSetor}`, { perguntas: depois.map(velha) }, adm)).status, 200);
 });
 
 test('11g. Pesquisa com perguntas novas, resultado por pergunta e setor desativado', async () => {
@@ -429,7 +435,7 @@ test('12. Editar perguntas: administrador edita o próprio setor, gerente edita 
   const publicas = (await req('GET', '/api/perguntas')).json.perguntas.filter((q) => q.setor_id === 'rx');
   assert.ok(publicas.some((q) => q.texto === 'Pergunta editada pelo administrador de teste?'));
   assert.ok(!publicas.some((q) => q.ordem === 2), 'pergunta desativada some da pesquisa');
-  assert.ok(publicas.some((q) => q.tipo === 'nps'), 'a recomendação de 1 a 10 não pode ser desativada');
+  assert.ok(publicas.some((q) => q.tipo === 'nps'), 'a recomendação de 0 a 10 não pode ser desativada');
   assert.equal((await req('PUT', '/api/admin/perguntas/pa', { perguntas: editadas }, adminRx)).status, 403, 'admin não edita outro setor');
   const curta = editadas.map((q) => ({ ...q, texto: 'abc' }));
   assert.equal((await req('PUT', '/api/admin/perguntas/rx', { perguntas: curta }, gerente)).status, 400);
@@ -437,7 +443,8 @@ test('12. Editar perguntas: administrador edita o próprio setor, gerente edita 
   assert.equal((await req('PUT', '/api/admin/perguntas/rx', { perguntas: volta }, gerente)).status, 200, 'gerente edita qualquer setor');
 });
 
-test('13. Contato: administrador do setor atualiza a situação e apaga o telefone', async () => {
+test('13. Contato: administrador do setor atualiza a situação, desativa e reativa o contato', async () => {
+  const original = (await req('GET', '/api/admin/avaliacoes', null, gerente)).json.find(x => x.id === ids.ruim);
   const ok = await req('PATCH', `/api/admin/avaliacoes/${ids.ruim}/contato`, { status: 'contatado', obs: 'Liguei e o problema foi a espera.' }, adminRx);
   assert.equal(ok.status, 200);
   let a = (await req('GET', '/api/admin/avaliacoes', null, gerente)).json.find((x) => x.id === ids.ruim);
@@ -448,6 +455,14 @@ test('13. Contato: administrador do setor atualiza a situação e apaga o telefo
   a = (await req('GET', '/api/admin/avaliacoes', null, gerente)).json.find((x) => x.id === ids.ruim);
   assert.equal(a.telefone, null);
   assert.equal(a.contato_status, 'resolvido');
+  assert.equal(a.contato_disponivel, 1, 'telefone preservado no banco e ocultado na listagem principal');
+  assert.equal(a.contato_ativo, 0);
+  assert.equal((await req('PATCH', `/api/admin/avaliacoes/${ids.ruim}/contato`, { status: 'resolvido', ativo: true }, adminRx)).status, 200);
+  a = (await req('GET', '/api/admin/avaliacoes', null, gerente)).json.find(x => x.id === ids.ruim);
+  assert.equal(a.telefone, original.telefone, 'reativação recupera o telefone original');
+  await req('PATCH', `/api/admin/avaliacoes/${ids.ruim}/contato`, { status: 'resolvido', ativo: false }, adminRx);
+  a = (await req('GET', '/api/admin/avaliacoes', null, gerente)).json.find(x => x.id === ids.ruim);
+  assert.equal(a.telefone, null);
 });
 
 test('14. Exportação em Excel funciona para todos os perfis, dentro do alcance', async () => {

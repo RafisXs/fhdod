@@ -27,6 +27,7 @@ app.use(helmet({
 }));
 app.use(express.json({ limit: '20kb' }));
 app.use(cookieParser());
+require('./docs/routes')(app);
 // Impede cache compartilhado de respostas autenticadas e dados de contato.
 app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 

@@ -2,6 +2,8 @@
 
 | Data | Relatório |
 | --- | --- |
+| 04/12/2026 | [Organização da estrutura e validação para publicação](2026-12-04-organizacao.md). |
+| 02/12/2026 | [Refatoração, integridade, design e Swagger/OpenAPI](2026-12-02-refatoracao.md). |
 | 24/11/2026 | [Avaliação acadêmica pelos cinco critérios](2026-11-24-avaliacao-academica.md). |
 | 10/11/2026 | [Preparação técnica para produção e testes de volume](2026-11-10-producao.md). |
 | 05/11/2026 | [Vistoria do código e correções](2026-11-05-vistoria.md). |

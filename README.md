@@ -4,11 +4,35 @@ Sistema de pesquisa de satisfação da Fundação Hospitalar Dr. Oswaldo Diesel,
 
 Backend em Node.js/Express e MySQL; frontend em HTML, CSS e JavaScript, servido pela própria aplicação, sem etapa de build.
 
+O objetivo é coletar a experiência dos pacientes por setor e oferecer à gestão indicadores e acompanhamento, preservando consentimentos, permissões e histórico.
+
 ## Links do projeto
 
 - [Aplicação web](https://fhdod.onrender.com/).
 - [Código-fonte no GitHub](https://github.com/RafisXs/fhdod).
 - [Design no Figma](https://www.figma.com/design/q8ar804yb4FYO5lRQFgksf/Sem-t%C3%ADtulo?node-id=0-1).
+- **Quadro Kanban: PENDENTE — inserir aqui o endereço real do quadro da equipe.** A busca no repositório não encontrou um link publicado.
+- Documentação interativa da API: `/api-docs`; especificação OpenAPI: `/openapi.json`, no mesmo servidor da aplicação.
+
+## Tecnologias e interface
+
+JavaScript nativo, HTML e CSS no navegador; Node.js e Express 5 no servidor; MySQL 8 relacional com `mysql2/promise`. Autenticação em cookie HttpOnly/JWT, bcrypt, Helmet, Rate Limit e autorização por perfil/setor. Swagger UI é servido localmente, sem CDN; OpenAPI 3.0.3 descreve as 28 operações HTTP existentes da API.
+
+O sistema de design fica em `frontend/src/assets/styles/design-system.css`; componentes compartilhados em `frontend/src/components/ui/dashboard.js`; cálculos numéricos compartilhados entre navegador e servidor em `shared/metrics.js`. A TV usa um layout próprio para grandes telas, com cards, gráfico, atividade recente e setores em páginas de até seis (quatro em telas de televisão/desktop), alternadas a cada 12 segundos. Os dados são atualizados a cada 30 segundos; falhas ficam visíveis e a última atualização é preservada. Nenhum dado pessoal é incluído na TV.
+
+## Documentação interativa da API
+
+Com a aplicação iniciada, abra `http://localhost:3000/api-docs` (substitua 3000 pelo `PORT` do seu `.env`). Baixe o contrato por `http://localhost:3000/openapi.json`. O contrato-fonte fica em `src/docs/openapi.js` e possui teste de validação e de cobertura das rotas para impedir divergências silenciosas.
+
+Para testar operações administrativas, faça login normalmente no painel ou execute `POST /api/login` no Swagger. O navegador conserva o cookie HttpOnly e o envia nas próximas chamadas; não é necessário copiar tokens. O Swagger adiciona o cabeçalho `X-Requested-With: fhdod` nas requisições. As permissões e a troca obrigatória da senha provisória continuam valendo. Os exemplos documentam formatos; não representam dados do hospital. Operações de escrita do Swagger alteram o banco configurado.
+
+## Desativação, histórico e migração
+
+Perguntas, setores, contas e contatos são desativados, preservando registros e relacionamentos. As listas administrativas ocultam inativos por padrão e oferecem controles para exibi-los e reativá-los. A recomendação NPS permanece obrigatória; até 30 perguntas podem estar ativas por setor (até 450 registros preservados, incluindo inativos). Desativar uma pergunta exige salvar as alterações. Setores desativados saem da pesquisa e da TV; avaliações anteriores continuam nos relatórios históricos.
+
+Contatos usam a coluna `avaliacoes.contato_ativo`, adicionada com `DEFAULT 1` por migração idempotente em `src/db/migracao.js`. Desativar oculta o telefone nas listagens principais, preservando telefone, consentimento e avaliação; reativar recupera sua disponibilidade. O perfil visualizador continua sem acesso a telefone, observações ou disponibilidade de contatos. Os campos legados `remover` e `apagar` são compatíveis, mas passam a desativar. Essa ação é reversível; não constitui anonimização ou atendimento de pedido de eliminação de dados pessoais.
+
+Em banco existente, execute `npm run migrar` com a conta de manutenção antes de iniciar a nova versão em produção. Faça backup conforme a rotina da instituição. Não recrie o schema para atualizar. A migração desta versão apenas adiciona a coluna e preserva os dados; registros excluídos por versões anteriores não podem ser recuperados sem backup.
 
 ## Estrutura do projeto
 
@@ -18,6 +42,7 @@ fhdod/
 │   ├── config/                  # Carregamento do ambiente
 │   ├── controller/              # Tratamento das requisições HTTP
 │   ├── db/                      # Pool MySQL e migrações
+│   ├── docs/                    # OpenAPI, Swagger UI e rotas da documentação
 │   ├── middleware/              # Autenticação, permissões e limites
 │   ├── model/                   # Consultas de avaliações
 │   ├── routes/                  # Rotas da API e páginas públicas
@@ -34,6 +59,7 @@ fhdod/
 │   └── package.json
 ├── certs/                       # Certificado CA público do MySQL
 ├── database/schema.sql          # Esquema inicial
+├── shared/metrics.js             # Cálculos seguros compartilhados
 ├── scripts/                     # Administração e verificações
 ├── tests/                       # Unidade, API, segurança e navegador
 ├── docs/                        # Documentação e implantação
@@ -104,7 +130,7 @@ Use a porta configurada em `PORT`, caso seja diferente de 3000. Os caminhos púb
 
 ## Funcionalidades e perfis
 
-- Pesquisa por setor, com até 30 perguntas, notas de satisfação, recomendação de 1 a 10 e alternativas de múltipla escolha.
+- Pesquisa por setor, com até 30 perguntas, notas de satisfação, recomendação de 0 a 10 e alternativas de múltipla escolha.
 - Aceite de privacidade antes da primeira resposta. Sem marcar a caixa em 30 segundos, a tela retorna à escolha de setor. As respostas são salvas em rascunho; apenas avaliações concluídas entram nos indicadores.
 - Telefone opcional para avaliações que exigem atenção, com autorização de contato separada.
 - Painel com filtros, gráficos, acompanhamento ao vivo, contatos, Excel e impressão.
@@ -130,6 +156,8 @@ Use a porta configurada em `PORT`, caso seja diferente de 3000. Os caminhos púb
 | `npm test` | Executar API contra servidor de teste previamente configurado. |
 | `npm run test:seguranca` | Executar segurança no banco temporário permitido pela suíte. |
 | `npm run test:unit` | Validar configurações de produção sem acessar o banco. |
+| `npm run test:swagger` | Conferir as 28 operações renderizadas pelo Swagger no Chrome, sem banco. |
+| `npm run test:tv` | Verificar TV em HD, Full HD, tablet e celular, incluindo falha de conexão, sem banco. |
 | `npm run test:volume` | Executar cenários de volume no banco temporário preparado pela suíte. |
 | `npm run monitorar -- https://SEU-DOMINIO` | Verificar disponibilidade do processo e do banco. |
 
@@ -161,3 +189,5 @@ Os antigos cortes em 5.000 avaliações no painel, 20.000 no Excel e 200.000 res
 ## Créditos e licença
 
 Identificação institucional: Fundação Hospitalar Dr. Oswaldo Diesel, Três Coroas — RS. O projeto está marcado como `UNLICENSED`; a publicação do código não concede licença de uso. A biblioteca local de QR Code mantém seu aviso de licença próprio em [frontend/src/assets/vendor/qrcode.js](frontend/src/assets/vendor/qrcode.js).
+
+A recomendação com rostos utiliza notas de **0 a 10**. Em bancos anteriores, `npm run migrar` amplia a restrição `ck_avaliacoes_nps` e atualiza os enunciados padrão, preservando notas e respostas históricas. O comando `npm run test:nps` verifica migração idempotente, envio completo, rascunho, conclusão, cálculo NPS e seleção do zero em navegador real, usando banco descartável.

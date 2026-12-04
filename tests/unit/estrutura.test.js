@@ -35,4 +35,11 @@ test('Servidor reorganizado serve telas e recursos sem expor código ou consulta
   }
   assert.equal((await fetch(base + '/api/vivo')).status, 200);
   assert.equal((await fetch(base + '/api/admin/avaliacoes')).status, 401);
+  for (const route of ['/api-docs', '/api-docs/init.js', '/api-docs/assets/swagger-ui.css', '/api-docs/assets/swagger-ui-bundle.js', '/openapi.json']) {
+    const response = await fetch(base + route);
+    assert.equal(response.status, 200, route);
+    assert.ok(!String(response.headers.get('content-security-policy')).includes("'unsafe-eval'"));
+  }
+  const spec = await (await fetch(base + '/openapi.json')).json();
+  assert.equal(spec.openapi, '3.0.3');
 });

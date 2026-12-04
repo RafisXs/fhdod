@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
 -- ---------------------------------------------------------------------
 -- 3) PERGUNTAS: quantas o setor precisar (o painel limita em 30 por setor), na ordem escolhida
 --    tipos: escala (5 níveis) | positivos | negativos (escolha de várias opções) | nps
---    nps = recomendação de 1 a 10 com carinhas: cada setor tem exatamente UMA, que não
+--    nps = recomendação de 0 a 10 com carinhas: cada setor tem exatamente UMA, que não
 --    pode ser desativada nem excluída (só o texto e a posição mudam). Por padrão fica na 3ª posição.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS perguntas (
@@ -101,6 +101,7 @@ CREATE TABLE IF NOT EXISTS perguntas (
 --    telefone: opcional, só quando a nota é abaixo da média e há autorização
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS avaliacoes (
+  contato_ativo TINYINT(1) NOT NULL DEFAULT 1,
   privacidade_versao VARCHAR(32) NULL,
   privacidade_aceita_em DATETIME NULL,
   id                   BIGINT       NOT NULL AUTO_INCREMENT,
@@ -129,7 +130,7 @@ CREATE TABLE IF NOT EXISTS avaliacoes (
   KEY ix_avaliacoes_setor_criado (setor_id, criado_em),
   CONSTRAINT fk_avaliacoes_setor FOREIGN KEY (setor_id) REFERENCES setores (id),
   CONSTRAINT fk_avaliacoes_contato_por FOREIGN KEY (contato_por) REFERENCES usuarios (id) ON DELETE SET NULL,
-  CONSTRAINT ck_avaliacoes_nps CHECK (nps BETWEEN 1 AND 10),
+  CONSTRAINT ck_avaliacoes_nps CHECK (nps BETWEEN 0 AND 10),
   CONSTRAINT ck_avaliacoes_tel CHECK (telefone IS NULL OR consentimento_contato = 1),
   CONSTRAINT ck_avaliacoes_concluida CHECK (status = 'rascunho' OR (nps IS NOT NULL AND data_atendimento IS NOT NULL
     AND turno IS NOT NULL AND respondente IS NOT NULL AND tipo_atendimento IS NOT NULL))
@@ -205,7 +206,7 @@ INSERT IGNORE INTO perguntas (setor_id, ordem, texto, tipo) VALUES
   ('tr', 2, 'Como você avalia o tempo de espera para o atendimento?', 'escala');
 
 -- Perguntas 3, 4 e 5 (iguais em todos os setores; depois podem ser editadas):
---   3 = recomendação de 1 a 10 | 4 = pontos positivos | 5 = pontos a melhorar
+--   3 = recomendação de 0 a 10 | 4 = pontos positivos | 5 = pontos a melhorar
 INSERT IGNORE INTO perguntas (setor_id, ordem, texto, tipo, opcoes)
 SELECT id, 4, 'Quais aspectos do atendimento você considera positivos?', 'positivos',
        JSON_ARRAY('Equipe atenciosa','Rapidez','Informações claras','Ambiente limpo','Conforto','Respeito')
@@ -217,7 +218,7 @@ SELECT id, 5, 'Quais aspectos do atendimento precisam ser aprimorados?', 'negati
 FROM setores;
 
 INSERT IGNORE INTO perguntas (setor_id, ordem, texto, tipo, opcoes)
-SELECT id, 3, 'Em uma escala de 1 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?', 'nps', NULL
+SELECT id, 3, 'Em uma escala de 0 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?', 'nps', NULL
 FROM setores;
 
 -- Internação Clínica tem a opção extra "Alimentação" (só se ainda não existir)

@@ -1,6 +1,7 @@
 // Rotas da área restrita (gerente, administrador de setor e visualizador).
 const bcrypt = require('bcryptjs');
 const ExcelJS = require('exceljs');
+const metrics = require('../../shared/metrics');
 const { pool } = require('../db');
 const { auditar, transacao, senhaValida } = require('../services/seguranca');
 const { exigirLogin, exigirPapel, podeSetor, escopo } = require('../middleware/auth');
@@ -71,17 +72,18 @@ exports.andamento = async (req, res) => {
 // ---------- Contatos: telefone das avaliações abaixo da média (gerente e admin) ----------
 exports.contato = async (req, res) => {
   const id = inteiro(req.params.id);
-  const [rows] = await pool.query('SELECT setor_id, telefone FROM avaliacoes WHERE id = ?', [id]);
+  const [rows] = await pool.query('SELECT setor_id, telefone, contato_obs FROM avaliacoes WHERE id = ?', [id]);
   const a = rows[0];
   if (!a || !podeSetor(req.user, a.setor_id)) return erro(res, 404, 'Avaliação não encontrada.');
-  const { status, obs, apagar } = req.body || {};
+  const { status, obs, apagar, ativo } = req.body || {};
+  if (ativo !== undefined && typeof ativo !== 'boolean') return erro(res, 400, 'Status de contato inválido.');
   if (!STATUS.includes(status)) return erro(res, 400, 'Situação inválida.');
-  const texto = obs == null ? null : String(obs).trim().slice(0, 500) || null;
-  await transacao(req, apagar === true ? 'telefone.apagado' : 'contato.atualizado', 'avaliacao', id, async c => {
+  const texto = obs === undefined ? a.contato_obs : (obs == null ? null : String(obs).trim().slice(0, 500) || null);
+  await transacao(req, apagar === true || ativo === false ? 'contato.desativado' : ativo === true ? 'contato.reativado' : 'contato.atualizado', 'avaliacao', id, async c => {
   if (apagar === true) {
-    await c.query('UPDATE avaliacoes SET telefone = NULL, consentimento_contato = 0, contato_status = ?, contato_obs = ?, contato_em = NOW(), contato_por = ? WHERE id = ?', [status, texto, req.user.id, id]);
+    await c.query('UPDATE avaliacoes SET contato_ativo = 0, contato_status = ?, contato_obs = ?, contato_em = NOW(), contato_por = ? WHERE id = ?', [status, texto, req.user.id, id]);
   } else {
-    await c.query('UPDATE avaliacoes SET contato_status = ?, contato_obs = ?, contato_em = NOW(), contato_por = ? WHERE id = ?', [status, texto, req.user.id, id]);
+    await c.query('UPDATE avaliacoes SET contato_ativo = COALESCE(?, contato_ativo), contato_status = ?, contato_obs = ?, contato_em = NOW(), contato_por = ? WHERE id = ?', [ativo === undefined ? null : Number(ativo), status, texto, req.user.id, id]);
   }
   });
   res.json({ ok: true });
@@ -97,12 +99,12 @@ exports.perguntas = async (req, res) => {
 
 // Salva a lista completa de perguntas do setor, na ordem em que vem:
 //  - itens com "id" atualizam a pergunta; itens sem "id" são perguntas novas;
-//  - "remover: true" exclui a pergunta (as respostas já dadas ficam, com o texto da época);
+// "remover: true" é aceito por compatibilidade e desativa, sem apagar a pergunta.
 //  - a pergunta de recomendação (nps) não some, não é desativada e não muda de tipo.
 exports.salvarPerguntas = async (req, res) => {
   const setor = String(req.params.setor);
   if (!SETOR_RE.test(setor) || !podeSetor(req.user, setor)) return erro(res, 403, 'Você não gerencia este setor.');
-  const [atuais] = await pool.query('SELECT id, tipo FROM perguntas WHERE setor_id = ?', [setor]);
+  const [atuais] = await pool.query('SELECT id, tipo, texto, opcoes, ativa FROM perguntas WHERE setor_id = ?', [setor]);
   if (!atuais.length) return erro(res, 404, 'Setor não encontrado.');
   const porId = new Map(atuais.map((q) => [q.id, q]));
   const lista = Array.isArray(req.body && req.body.perguntas) ? req.body.perguntas : null;
@@ -113,15 +115,15 @@ exports.salvarPerguntas = async (req, res) => {
   if (new Set(idsEnviados).size !== idsEnviados.length || idsEnviados.length !== atuais.length || atuais.some((q) => !idsEnviados.includes(q.id))) {
     return erro(res, 409, 'A lista de perguntas mudou enquanto você editava. Recarregue a página e tente de novo.');
   }
-  const mantidas = [], excluir = [];
+  const mantidas = [];
   let pos = 0;
   for (const q of lista) {
     const id = inteiro(q.id);
     const atual = Number.isInteger(id) ? porId.get(id) : null;
     if (q.remover === true) {
       if (!atual) continue; // pergunta nova que o usuário descartou antes de salvar
-      if (atual.tipo === 'nps') return erro(res, 400, 'A pergunta de recomendação (1 a 10) não pode ser excluída. Você pode mudar o texto e a posição.');
-      excluir.push(atual.id);
+      if (atual.tipo === 'nps') return erro(res, 400, 'A pergunta de recomendação (0 a 10) não pode ser desativada. Você pode mudar o texto e a posição.');
+      mantidas.push({ ...atual, opcoes: atual.opcoes == null ? null : JSON.stringify(asJson(atual.opcoes)), ativa: 0 });
       continue;
     }
     pos += 1;
@@ -140,12 +142,12 @@ exports.salvarPerguntas = async (req, res) => {
     }
     mantidas.push({ id: atual ? atual.id : null, texto, tipo, opcoes: opcoes ? JSON.stringify(opcoes) : null, ativa: nps ? 1 : (q.ativa === false ? 0 : 1) });
   }
-  if (mantidas.length > MAX_PERGUNTAS) return erro(res, 400, `Cada setor pode ter no máximo ${MAX_PERGUNTAS} perguntas.`);
-  if (!mantidas.some((q) => q.tipo === 'nps')) return erro(res, 400, 'O setor precisa manter a pergunta de recomendação (1 a 10).');
+  if (mantidas.filter(q => q.ativa).length > MAX_PERGUNTAS) return erro(res, 400, `Cada setor pode ter no máximo ${MAX_PERGUNTAS} perguntas ativas.`);
+  if (mantidas.length > 450) return erro(res, 400, 'Limite de 450 perguntas preservadas por setor atingido. Reative uma pergunta existente.');
+  if (!mantidas.some((q) => q.tipo === 'nps')) return erro(res, 400, 'O setor precisa manter a pergunta de recomendação (0 a 10).');
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    for (const id of excluir) await conn.query('DELETE FROM perguntas WHERE id = ? AND setor_id = ?', [id, setor]);
     // Posições temporárias (500+) porque (setor, posição) é único; depois voltam para 1, 2, 3...
     for (let i = 0; i < mantidas.length; i++) {
       const q = mantidas[i], tmp = 500 + i + 1;
@@ -281,9 +283,9 @@ exports.resultados = async (req, res) => {
   }
   const itens = [...grupos.values()].map((g) => ({
     setor: g.setor, texto: g.texto, tipo: g.tipo, ordem: g.ordem, total: g.total,
-    media: g.tipo === 'escala' || g.tipo === 'nps' ? Math.round((g.soma / g.total) * 10) / 10 : null,
-    satisfeitos: g.tipo === 'escala' ? Math.round((100 * g.bons) / g.total) : null,
-    nps: g.tipo === 'nps' ? Math.round((100 * (g.prom - g.det)) / g.total) : null,
+    media: g.tipo === 'escala' || g.tipo === 'nps' ? Math.round(metrics.ratio(g.soma, g.total, 1) * 10) / 10 : null,
+    satisfeitos: g.tipo === 'escala' ? metrics.percent(g.bons, g.total) : null,
+    nps: g.tipo === 'nps' ? metrics.percent(metrics.number(g.prom) - metrics.number(g.det), g.total) : null,
     opcoes: [...g.opcoes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
   })).sort((a, b) => (ordemSetor.get(a.setor) || 999) - (ordemSetor.get(b.setor) || 999) || a.ordem - b.ordem);
   res.json({ itens });

@@ -1,0 +1,33 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const Metrics = require('../../shared/metrics');
+
+test('TV renderiza dados agregados, pagina setores e sinaliza falhas sem perder a última atualização', async () => {
+  const elements = Object.fromEntries(['tv', 'rel', 'page-info', 'connection', 'fullscreen'].map(id => [id, { innerHTML: '', textContent: '' }]));
+  const data = { total: 10, hoje: 3, nota: 4.5, nps: 80, satisfeitos: 90, abaixoMedia: 1, atualizadoEm: new Date().toISOString(), serie: [], setores: Array.from({ length: 8 }, (_, i) => ({ id: 's' + i, nome: i === 0 ? '<script>exemplo</script>' : 'Setor ' + i, respostas: 2, nota: 4.5 - i / 10 })), operacao: { respondendo: 1, incompletas: 2, concluidasHoje: 3 } };
+  let fail = false;
+  const context = vm.createContext({ Metrics, URLSearchParams, AbortController, setTimeout, clearTimeout, setInterval() {}, location: { search: '' }, document: { getElementById(id) { return elements[id]; }, addEventListener() {}, hidden: false }, fetch: async () => { if (fail) throw new Error('Sem conexão'); return { ok: true, json: async () => structuredClone(data) }; } });
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../frontend/src/components/ui/dashboard.js'), 'utf8'), context);
+  const source = fs.readFileSync(path.resolve(__dirname, '../../frontend/src/pages/tv.js'), 'utf8');
+  vm.runInContext(source.replace('load(); relogio(); setInterval(load, 30000); setInterval(relogio, 15000);', ''), context);
+  await context.load();
+  assert.equal((elements.tv.innerHTML.match(/class="sector-row /g) || []).length, 6);
+  assert.ok(elements.tv.innerHTML.includes('&lt;script&gt;'));
+  assert.ok(!elements.tv.innerHTML.includes('<script>'));
+  assert.ok(elements['page-info'].textContent.includes('1 de 2'));
+  context.TVPAGE = 1; context.paint(data);
+  assert.equal((elements.tv.innerHTML.match(/class="sector-row /g) || []).length, 2);
+  assert.ok(elements['page-info'].textContent.includes('2 de 2'));
+  const previous = elements.tv.innerHTML;
+  fail = true; await context.load();
+  assert.equal(elements.tv.innerHTML, previous);
+  assert.ok(elements.connection.textContent.includes('última atualização'));
+  assert.equal(context.TVBUSY, false);
+  context.paint({ ...data, total: 0, nota: null, nps: null, satisfeitos: null, abaixoMedia: null, setores: [], operacao: {} });
+  assert.ok(elements.tv.innerHTML.includes('0%'));
+  assert.ok(elements.tv.innerHTML.includes('Aguardando avaliações'));
+  assert.ok(!/NaN|Infinity/.test(elements.tv.innerHTML));
+});

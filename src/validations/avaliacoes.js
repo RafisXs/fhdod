@@ -24,7 +24,7 @@ function validarData(s) {
 function linhaResposta(q, r) {
   if (q.tipo === 'nps') {
     const n = inteiro(r && r.n);
-    if (!(n >= 1 && n <= 10)) falha('Nota de recomendação inválida.');
+    if (!(n >= 0 && n <= 10)) falha('Nota de recomendação inválida.');
     return [q.id, q.texto, 'nps', n, null];
   }
   if (q.tipo === 'escala') {

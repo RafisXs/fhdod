@@ -58,7 +58,7 @@ async function gravarNaLinha(db, av, perg, r) {
 async function recalcular(db, avaliacaoId) {
   const [rs] = await db.query('SELECT tipo, valor_num FROM respostas WHERE avaliacao_id = ?', [avaliacaoId]);
   const { nps, media, abaixo } = resumo(rs);
-  await db.query('UPDATE avaliacoes SET nps = ?, nota_media = ?, abaixo_media = ? WHERE id = ?', [nps, media, abaixo ? 1 : 0, avaliacaoId]);
+  await db.query('UPDATE avaliacoes SET nps = ?, nota_media = ?, abaixo_media = ?, atualizado_em = NOW() WHERE id = ?', [nps, media, abaixo ? 1 : 0, avaliacaoId]);
   return { nps, media, abaixo };
 }
 
@@ -124,7 +124,7 @@ async function registrarAvaliacao(p) {
   const porId = new Map(perg.map((q) => [q.id, { ...q, opcoes: asJson(q.opcoes) }]));
 
   const nps = inteiro(p.nps);
-  if (!(nps >= 1 && nps <= 10)) falha('Nota de recomendação inválida.');
+  if (!(nps >= 0 && nps <= 10)) falha('Nota de recomendação inválida.');
   if (!TURNOS.includes(p.turno)) falha('Turno inválido.');
   if (!RESPONDENTES.includes(p.respondente)) falha('Informe se você é paciente ou familiar.');
   if (!TIPOS.includes(p.tipo_atendimento)) falha('Tipo de atendimento inválido.');

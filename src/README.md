@@ -7,6 +7,7 @@ O servidor fica diretamente em `src/`. Execute `npm ci` e `npm start` na raiz do
 | `config/` | Carregamento do ambiente. |
 | `controller/` | Requisições e respostas HTTP. |
 | `db/` | Conexão MySQL e migrações. |
+| `docs/` | Contrato OpenAPI, Swagger UI e seus recursos públicos. |
 | `middleware/` | Autenticação, permissões e limites. |
 | `model/` | Consultas de avaliações. |
 | `routes/` | Rotas da API e páginas públicas. |

@@ -92,8 +92,8 @@ function render() {
     draw(hdr() + "<h2>" + esc(q.texto) + '</h2><div class="opts">' + [4, 3, 2, 1, 0].map(function (i) { return '<button class="opt" data-v="' + (i + 1) + '" aria-pressed="' + (a === i + 1) + '">' + LAB[i] + "</button>"; }).join("") + "</div>");
     app.querySelectorAll(".opt").forEach(function (b) { b.onclick = function () { ans.r[q.id] = +b.dataset.v; salvar(q); st++; render(); }; });
   } else if (q.tipo === "nps") {
-    var btns = ""; for (var k = 1; k <= 10; k++) btns += '<button data-n="' + k + '" aria-label="Nota ' + k + '" aria-pressed="' + (a === k) + '">' + face((k - 1) / 9) + k + "</button>";
-    draw(hdr() + "<h2>" + esc(q.texto) + '</h2><div class="nps">' + btns + '</div><div class="ends"><span>1 = nada provável</span><span>10 = extremamente provável</span></div><button class="cta" id="go"' + (a == null ? " disabled" : "") + ">Continuar</button>");
+    var btns = ""; for (var k = 0; k <= 10; k++) btns += '<button data-n="' + k + '" aria-label="Nota ' + k + '" aria-pressed="' + (a === k) + '">' + face(k / 10) + k + "</button>";
+    draw(hdr() + "<h2>" + esc(q.texto) + '</h2><div class="nps">' + btns + '</div><div class="ends"><span>0 = nada provável</span><span>10 = extremamente provável</span></div><button class="cta" id="go"' + (a == null ? " disabled" : "") + ">Continuar</button>");
     app.querySelectorAll(".nps button").forEach(function (b) { b.onclick = function () { ans.r[q.id] = +b.dataset.n; salvar(q); render(); }; });
     document.getElementById("go").onclick = function () { st++; render(); };
   } else {

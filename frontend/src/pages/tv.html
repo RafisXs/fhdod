@@ -1,17 +1,7 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>TV Wall | Avaliação do atendimento FHDOD</title>
-<link rel="icon" href="/icons/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/src/assets/styles/tv.css">
-</head>
-<body>
-<header class="tvh"><img src="/images/logo.png" alt="FHDOD - Fundação Hospitalar Dr. Oswaldo Diesel" width="139" height="52"><h1>Experiência do paciente<small>Avaliação do atendimento por setor · últimos 30 dias</small></h1><div id="rel" aria-live="off"></div></header>
-<main id="tv"><p class="load">Carregando…</p></main>
-<footer class="tvf">Fundação Hospitalar Dr. Oswaldo Diesel · Indicadores de satisfação. Nenhum dado pessoal é exibido.</footer>
-<script src="/src/pages/tv.js"></script>
-</body>
-</html>
+﻿<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>TV Wall | FHDOD</title><link rel="icon" href="/icons/icone.svg" type="image/svg+xml"><link rel="stylesheet" href="/src/assets/styles/tv.css?v=20261204-layout"></head><body>
+<header class="tvh"><div class="brand"><img src="/images/logo.png" alt="FHDOD" width="139" height="52"><div><span class="eyebrow">Fundação Hospitalar Dr. Oswaldo Diesel</span><h1>Experiência do paciente</h1><p>Inteligência de atendimento <span>· últimos 30 dias</span></p></div></div><div class="tv-controls"><div id="rel" aria-live="off"></div><button id="fullscreen" type="button" title="Alternar tela cheia" aria-label="Alternar tela cheia">⛶</button></div></header>
+<div class="connection"><span id="connection" role="status">Conectando aos indicadores…</span><span>Atualização automática · 30 segundos</span></div>
+<main id="tv" aria-label="Indicadores agregados de satisfação"><p class="load">Carregando indicadores do hospital…</p></main>
+<footer class="tvf"><span>FHDOD <b>·</b> Qualidade e cuidado em cada experiência</span><span id="page-info">Dados agregados · sem informações pessoais</span><div class="refresh-track" aria-hidden="true"><i></i></div></footer>
+<script src="/shared/metrics.js"></script><script src="/src/components/ui/dashboard.js"></script><script src="/src/pages/tv.js"></script></body></html>

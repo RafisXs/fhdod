@@ -11,20 +11,20 @@ function papelTxt(u) {
   if (u.papel === "admin") return "Administrador do setor: " + sname(u.setor_id);
   return "Visualizador (somente leitura): " + (u.setor_id ? sname(u.setor_id) : "todos os setores");
 }
-function fmt1(x) { return Number(x).toFixed(1).replace(".", ","); }
+function fmt1(x) { return Metrics.number(x).toFixed(1).replace(".", ","); }
 function fmtd(k) { return new Date(k).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); }
 function fmtData(s) { var p = String(s).split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
-function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+function pct(a, b) { return Metrics.percent(a, b); }
 function cnt(rows, fn) { var c = Object.create(null); rows.forEach(function (r) { var k = fn(r); if (Array.isArray(k)) Array.from(new Set(k)).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); else c[k] = (c[k] || 0) + 1; }); return c; }
 function sel(id, l, opts, v) { return '<div><label for="' + id + '">' + l + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></div>"; }
 function hb(o, total, order) {
   var keys = order || Object.keys(o).sort(function (a, b) { return o[b] - o[a]; });
-  var mx = Math.max.apply(null, keys.map(function (k) { return o[k] || 0; }).concat([1]));
-  return keys.map(function (k) { var v = o[k] || 0; return '<div class="hb"><span>' + esc(k) + '</span><span class="tr"><i style="width:' + Math.round(100 * v / mx) + '%"></i></span><b>' + v + (total ? " (" + pct(v, total) + "%)" : "") + "</b></div>"; }).join("") || '<p class="mut">Sem dados.</p>';
+  var mx = Math.max.apply(null, keys.map(function (k) { return Math.max(0, Metrics.number(o[k])); }).concat([1]));
+  return keys.map(function (k) { var v = Metrics.number(o[k]); return '<div class="hb"><span>' + esc(k) + '</span><span class="tr"><i style="width:' + Math.round(100 * v / mx) + '%"></i></span><b>' + v + (total ? " (" + pct(v, total) + "%)" : "") + "</b></div>"; }).join("") || '<p class="mut">Sem dados.</p>';
 }
-function npsOf(r) { return r.length ? Math.round(100 * (r.filter(function (x) { return x.nps >= 9; }).length - r.filter(function (x) { return x.nps <= 6; }).length) / r.length) : null; }
-function avgOf(r) { var a = r.filter(function (x) { return x.nota_media != null; }); return a.length ? a.reduce(function (t, x) { return t + x.nota_media; }, 0) / a.length : null; }
-function satOf(r) { var n = 0, t = 0; r.forEach(function (x) { x.ns.forEach(function (v) { t++; if (v >= 4) n++; }); }); return t ? Math.round(100 * n / t) : null; }
+function npsOf(r) { var a = r.filter(function (x) { return Metrics.valid(x.nps) && +x.nps >= 0 && +x.nps <= 10; }); return a.length ? pct(a.filter(function (x) { return +x.nps >= 9; }).length - a.filter(function (x) { return +x.nps <= 6; }).length, a.length) : 0; }
+function avgOf(r) { return Metrics.average(r.map(function (x) { return x.nota_media; }).filter(function (x) { return Metrics.valid(x) && +x >= 1 && +x <= 5; })); }
+function satOf(r) { var values = []; r.forEach(function (x) { (Array.isArray(x.ns) ? x.ns : []).forEach(function (v) { if (Metrics.valid(v) && +v >= 1 && +v <= 5) values.push(+v); }); }); return pct(values.filter(function (v) { return v >= 4; }).length, values.length); }
 function top1(rows, key) { var c = cnt(rows, function (r) { return r[key].filter(function (x) { return !none(x); }); }); var k = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0]; return k ? k + " (" + c[k] + ")" : "-"; }
 
 function filt(prev) {
@@ -53,7 +53,7 @@ function series(rows) {
   var l1 = fmtd(ks[0]), l2 = fmtd(ks[ks.length - 1]);
   return '<svg class="sv" viewBox="0 0 600 155" role="img" aria-label="Avaliações por ' + (daily ? "dia" : "semana") + ", de " + l1 + " a " + l2 + ", máximo " + mx + '"><line x1="35" y1="20" x2="585" y2="20" stroke="currentColor" opacity=".15"/><text x="28" y="24" font-size="11" text-anchor="end">' + mx + '</text><text x="28" y="124" font-size="11" text-anchor="end">0</text>' + bars + '<line x1="35" y1="120" x2="585" y2="120" stroke="currentColor" opacity=".3"/><text x="35" y="145" font-size="12">' + l1 + '</text><text x="585" y="145" font-size="12" text-anchor="end">' + l2 + '</text></svg><p class="chart-caption">Quantidade de avaliações por ' + (daily ? 'dia' : 'semana') + ' · Total no período: ' + rows.length + '</p>';
 }
-function kpi(l, v, s) { return '<div class="kpi"><small>' + l + "</small><b>" + v + "</b><span>" + s + "</span></div>"; }
+function kpi(l, v, s) { return UI.metric(l, v, s); }
 
 function body(rows) {
   if (!rows.length) return '<div class="note">' + (LOADERR ? esc(LOADERR.message) : (DATA.length ? "Nenhuma avaliação com estes filtros." : "Ainda não há avaliações para mostrar.")) + "</div>";
@@ -61,14 +61,14 @@ function body(rows) {
   var ab = rows.filter(function (x) { return x.abaixo_media; }).length, pend = rows.filter(function (x) { return x.telefone && x.contato_status === "pendente"; }).length;
   var det = rows.filter(function (x) { return x.nps <= 6; }).length, neu = rows.filter(function (x) { return x.nps === 7 || x.nps === 8; }).length, pro = rows.filter(function (x) { return x.nps >= 9; }).length;
   var cn = cnt(rows, function (x) { return x.nps; }), mxn = Math.max.apply(null, Object.keys(cn).map(function (k) { return cn[k]; }).concat([1]));
-  var hist = ""; for (var i = 1; i <= 10; i++) { var v = cn[i] || 0; hist += '<div class="hc" title="Nota ' + i + ': ' + v + ' avaliações"><span>' + v + '</span><div class="hist-track"><i style="height:' + (100 * v / mxn) + '%;background:' + (i <= 6 ? '#c64545' : i <= 8 ? '#bf8a19' : '#23845b') + '"></i></div><em>' + i + "</em></div>"; }
+  var hist = ""; for (var i = 0; i <= 10; i++) { var v = cn[i] || 0; hist += '<div class="hc" title="Nota ' + i + ': ' + v + ' avaliações"><span>' + v + '</span><div class="hist-track"><i style="height:' + (100 * v / mxn) + '%;background:' + (i <= 6 ? '#c64545' : i <= 8 ? '#bf8a19' : '#23845b') + '"></i></div><em>' + i + "</em></div>"; }
   var ids = S.map(function (s) { return s.id; }).filter(function (id) { return rows.some(function (r) { return r.setor === id; }); });
   ids.sort(function (a, b) { return (avgOf(rows.filter(function (x) { return x.setor === a; })) || 9) - (avgOf(rows.filter(function (x) { return x.setor === b; })) || 9); });
   var trs = ids.map(function (id) { var r = rows.filter(function (x) { return x.setor === id; }), a = avgOf(r); return "<tr><td>" + esc(sname(id)) + (a != null && a < 3 ? '<span class="bdg">Atenção</span>' : "") + "</td><td>" + r.length + "</td><td>" + (a == null ? "-" : fmt1(a) + '/5<span class="tr mini"><i style="width:' + Math.round(a / 5 * 100) + '%"></i></span>') + "</td><td>" + npsOf(r) + "</td><td>" + (satOf(r) == null ? "-" : satOf(r) + "%") + "</td><td>" + r.filter(function (x) { return x.abaixo_media; }).length + "</td><td>" + esc(top1(r, "pos")) + "</td><td>" + esc(top1(r, "neg")) + "</td></tr>"; }).join("");
   var semM = rows.filter(function (x) { return x.neg.some(none); }).length;
   return '<div class="kpis">' + kpi("Avaliações", n, dl(n, pr.length || null, 0)) + kpi("Nota média", av == null ? "-" : fmt1(av) + "/5", dl(av, avgOf(pr), 1)) + kpi("NPS", nps, dl(nps, npsOf(pr), 0)) + kpi("Satisfeitos", sat == null ? "-" : sat + "%", dl(sat, satOf(pr), 0, " p.p.")) + kpi("Abaixo da média", ab + " (" + pct(ab, n) + "%)", isV() ? "notas baixas no período" : "contatos pendentes: " + pend) + "</div>" +
     '<div class="pn"><section class="pnl w2"><h3>Avaliações ao longo do tempo</h3>' + series(rows) + "</section>" +
-    '<section class="pnl"><h3>Recomendação (1 a 10)</h3><div class="hist" role="img" aria-label="Distribuição das notas de recomendação">' + hist + '</div><div class="stk" aria-hidden="true"><i style="width:' + pct(det, n) + '%;background:hsl(0,70%,50%)"></i><i style="width:' + pct(neu, n) + '%;background:hsl(50,80%,50%)"></i><i style="width:' + pct(pro, n) + '%;background:hsl(125,60%,42%)"></i></div><div class="lg"><span><i style="background:hsl(0,70%,50%)"></i>Detratores (1-6): ' + pct(det, n) + '%</span><span><i style="background:hsl(50,80%,50%)"></i>Neutros (7-8): ' + pct(neu, n) + '%</span><span><i style="background:hsl(125,60%,42%)"></i>Promotores (9-10): ' + pct(pro, n) + "%</span></div></section>" +
+    '<section class="pnl"><h3>Recomendação (0 a 10)</h3><div class="hist" role="img" aria-label="Distribuição das notas de recomendação">' + hist + '</div><div class="stk" aria-hidden="true"><i style="width:' + pct(det, n) + '%;background:hsl(0,70%,50%)"></i><i style="width:' + pct(neu, n) + '%;background:hsl(50,80%,50%)"></i><i style="width:' + pct(pro, n) + '%;background:hsl(125,60%,42%)"></i></div><div class="lg"><span><i style="background:hsl(0,70%,50%)"></i>Detratores (0-6): ' + pct(det, n) + '%</span><span><i style="background:hsl(50,80%,50%)"></i>Neutros (7-8): ' + pct(neu, n) + '%</span><span><i style="background:hsl(125,60%,42%)"></i>Promotores (9-10): ' + pct(pro, n) + "%</span></div></section>" +
     '<section class="pnl"><h3>Perfil dos respondentes</h3><h4>Tipo de atendimento</h4>' + hb(cnt(rows, function (x) { return x.tipo_atendimento; }), n, ["SUS", "Plano de Saúde", "Particular"]) + "<h4>Turno</h4>" + hb(cnt(rows, function (x) { return x.turno; }), n, ["Dia", "Noite"]) + "<h4>Respondente</h4>" + hb(cnt(rows, function (x) { return x.respondente; }), n, ["Paciente", "Familiar"]) + "</section>" +
     '<section class="pnl"><h3>Aspectos positivos</h3>' + hb(cnt(rows, function (x) { return x.pos; }), n) + "</section>" +
     '<section class="pnl"><h3>Oportunidades de melhoria</h3>' + hb(cnt(rows, function (x) { return x.neg.filter(function (y) { return !none(y); }); }), n) + '<p class="mut" style="margin:8px 0 0">Responderam "Nada a melhorar": ' + semM + " (" + pct(semM, n) + "%)</p></section>" +
@@ -100,7 +100,7 @@ function boot() {
 }
 function erroTela(e) { draw('<h1>Não foi possível abrir</h1><div class="note">' + esc(e.message) + (e.dica ? "<br>" + esc(e.dica) : "") + '</div><button class="cta" id="rt">Tentar de novo</button>'); $("rt").onclick = boot; }
 function carregarSetores() { return api("GET", "/api/admin/setores").then(function (l) { S = l; }); }
-function setOpts() { return S.map(function (s) { return [s.id, s.nome + (s.ativo === false ? " (desativado)" : "")]; }); }
+function setOpts(includeInactive) { return S.filter(function (s) { return includeInactive || s.ativo !== false; }).map(function (s) { return [s.id, s.nome + (s.ativo === false ? " (desativado)" : "")]; }); }
 function entrou(me) {
   ME = me; DATA = []; UPDT = null; TAB = "res"; CT = { st: "pendente", s: "" }; VIVOCOUNT = null;
   if (me.trocar_senha) { viewSenha(); return; }
@@ -132,7 +132,7 @@ function loginView(aviso) {
 
 function shell() {
   var tabs = [["res", "Resultados"]].concat(isV() ? [] : [["ctt", "Contatos"], ["per", "Perguntas"]].concat(isG() ? [["set", "Setores"], ["audit", "Auditoria"]] : []).concat([["eq", "Equipe"]])).concat([["senha", "Alterar minha senha"]]);
-  draw('<div class="dtop"><p class="who"><strong>' + esc(ME.nome) + '</strong><br><span class="mut">' + esc(papelTxt(ME)) + '</span></p><span class="sp"></span>' + (isG() ? '<a class="ghost" href="/tv.html" target="_blank" rel="noopener">TV Wall</a>' : "") + '<button class="ghost" id="out">Sair</button></div><nav class="tabs" aria-label="Seções">' + tabs.map(function (t) { return '<button id="t-' + t[0] + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '</nav><div id="tab"><p class="mut">Carregando…</p></div>');
+  draw('<section class="workspace-heading"><div><span class="eyebrow">FHDOD · Experiência do paciente</span><h1>Painel de gestão</h1><p>Indicadores, acompanhamento e configuração da pesquisa.</p></div>' + UI.badge("Ambiente administrativo") + '</section><div class="dtop"><p class="who"><strong>' + esc(ME.nome) + '</strong><br><span class="mut">' + esc(papelTxt(ME)) + '</span></p><span class="sp"></span>' + (isG() ? '<a class="ghost" href="/api/admin/tv" target="_blank" rel="noopener">TV Wall</a>' : "") + '<button class="ghost" id="out">Sair</button></div><nav class="tabs" aria-label="Seções">' + tabs.map(function (t) { return '<button id="t-' + t[0] + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '</nav><div id="tab"><p class="mut">Carregando…</p></div>');
   app.classList.add("wide");
   $("out").onclick = function () { pararVivo(); api("POST", "/api/logout").then(function () { ME = null; DATA = []; UPDT = null; loginView(); }, function () { loginView(); }); };
   document.querySelectorAll(".tabs button").forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
@@ -154,7 +154,7 @@ function exportUrl() { var q = ["p=" + F.p]; if (F.s) q.push("s=" + F.s); if (F.
 function viewRes() {
   $("tab").innerHTML = '<div class="dtop"><p class="mut" id="upd" style="margin:0"></p><span class="sp"></span><button class="ghost" id="rf">Atualizar</button><button class="ghost" id="pt">Imprimir</button><a class="ghost" id="ex" href="#">Exportar Excel</a></div><p class="prn" id="prn"></p><div id="vivo"></div><div class="filters">' +
     sel("fp", "Período", [["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"], ["all", "Todo o período"]], F.p) +
-    (all() ? sel("fs", "Setor", [["", "Todos os setores"]].concat(setOpts()), F.s) : "") +
+    (all() ? sel("fs", "Setor", [["", "Todos os setores"]].concat(setOpts(true)), F.s) : "") +
     sel("ft", "Turno", [["", "Todos"], ["Dia", "Dia"], ["Noite", "Noite"]], F.t) + sel("fu", "Tipo de atendimento", [["", "Todos"], ["SUS", "SUS"], ["Plano de Saúde", "Plano de Saúde"], ["Particular", "Particular"]], F.u) + '</div><div id="dbody"></div>';
   $("rf").onclick = function () { $("rf").disabled = true; $("dbody").innerHTML = '<p class="mut">Atualizando…</p>'; loadData(function () { updBadge(); if (TAB === "res" && $("dbody")) { $("rf").disabled = false; updRes(); } }); };
   $("pt").onclick = function () { window.print(); };
@@ -174,7 +174,7 @@ function updRes() {
 
 /* ---------- Resultado por pergunta (período e setor do filtro) ---------- */
 var RPQ_ABERTO = false;
-var TIPO_TXT = { escala: "Nota (1 a 5)", nps: "Recomendação (1 a 10)", positivos: "Aspectos positivos", negativos: "Aspectos a aprimorar" };
+var TIPO_TXT = { escala: "Nota (1 a 5)", nps: "Recomendação (0 a 10)", positivos: "Aspectos positivos", negativos: "Aspectos a aprimorar" };
 function carregarRPQ() {
   var target = $("rpq");
   api("GET", "/api/admin/resultado-perguntas?" + exportUrl().split("?")[1]).then(function (j) {
@@ -228,6 +228,8 @@ function carregarVivo() {
     .finally(function () { VIVOBUSY = false; });
 }
 
+function contatosInativos() { var rows = DATA.filter(function (r) { return r.contato_disponivel && !r.contato_ativo && (!CT.s || r.setor === CT.s); }); return '<details class="pnl"><summary>Contatos desativados (' + rows.length + ')</summary>' + rows.map(function (r) { return '<div class="row inactive"><span>' + esc(sname(r.setor)) + ' · ' + esc(fmtData(r.data_atendimento)) + ' · Desativado</span><button class="btn o" data-reativar-contato="' + r.id + '">Reativar contato</button></div>'; }).join("") + "</details>"; }
+
 /* ---------- Contatos (telefones de avaliações abaixo da média) ---------- */
 function viewCtt() {
   var rows = DATA.filter(function (r) { return r.telefone && (!CT.st || r.contato_status === CT.st) && (!CT.s || r.setor === CT.s); });
@@ -240,18 +242,19 @@ function viewCtt() {
       if (phone.length === 10 || phone.length === 11) phone = "55" + phone;
       return '<article class="pnl" data-id="' + r.id + '"><h3>' + esc(sname(r.setor)) + ' <span class="bdg" style="margin-left:6px">' + STL[r.contato_status] + '</span></h3><p class="mut">Atendimento em ' + fmtData(r.data_atendimento) + " · " + esc(r.turno) + " · " + esc(r.respondente) + " · " + esc(r.tipo_atendimento) + "</p><p>Nota média: <strong>" + (r.nota_media == null ? "-" : fmt1(r.nota_media) + "/5") + "</strong> · Recomendação: <strong>" + r.nps + "/10</strong></p>" + (neg.length ? "<p>Pontos a melhorar: " + esc(neg.join(", ")) + "</p>" : "") +
         '<p class="contact-number">' + esc(fmtTel(phone.slice(0, 2) === "55" ? phone.slice(2) : phone)) + '</p><div class="row contact-actions"><a class="btn o" href="tel:+' + phone + '" aria-label="Ligar para o telefone informado">Ligar</a><a class="btn whatsapp" href="https://wa.me/' + phone + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir conversa no WhatsApp (nova aba)">WhatsApp ↗</a></div>' +
-        '<div class="fld">' + sel("st" + r.id, "Situação", [["pendente", "Pendente"], ["contatado", "Contatado"], ["resolvido", "Resolvido"]], r.contato_status) + '</div><div class="fld"><label for="ob' + r.id + '">Observações (até 500 caracteres)</label><textarea id="ob' + r.id + '" maxlength="500" rows="3">' + esc(r.contato_obs || "") + '</textarea></div><div class="row"><button class="btn" data-a="save">Salvar</button><button class="btn o" data-a="del">Apagar telefone</button></div><p class="msg" role="status"></p></article>';
-    }).join("") : '<p class="mut">Nenhum contato com estes filtros.</p>') + "</div>";
+        '<div class="fld">' + sel("st" + r.id, "Situação", [["pendente", "Pendente"], ["contatado", "Contatado"], ["resolvido", "Resolvido"]], r.contato_status) + '</div><div class="fld"><label for="ob' + r.id + '">Observações (até 500 caracteres)</label><textarea id="ob' + r.id + '" maxlength="500" rows="3">' + esc(r.contato_obs || "") + '</textarea></div><div class="row"><button class="btn" data-a="save">Salvar</button><button class="btn o" data-a="del">Desativar contato</button></div><p class="msg" role="status"></p></article>';
+    }).join("") : '<p class="mut">Nenhum contato com estes filtros.</p>') + "</div>" + contatosInativos();
+  document.querySelectorAll("[data-reativar-contato]").forEach(function (button) { button.onclick = function () { var r = DATA.find(function (x) { return x.id === +button.dataset.reativarContato; }); button.disabled = true; api("PATCH", "/api/admin/avaliacoes/" + r.id + "/contato", { status: r.contato_status, obs: r.contato_obs, ativo: true }).then(function () { return loadData(function () { updBadge(); viewCtt(); }); }).catch(function (e) { button.disabled = false; if (!falhou(e)) window.alert(e.message); }); }; });
   $("cs").onchange = function () { CT.st = this.value; viewCtt(); };
   if ($("cx")) $("cx").onchange = function () { CT.s = this.value; viewCtt(); };
   document.querySelectorAll("article[data-id] button").forEach(function (b) {
     b.onclick = function () {
       var art = b.closest("article"), id = +art.dataset.id, msg = art.querySelector(".msg"), apagar = b.dataset.a === "del";
-      if (apagar && !confirm("Apagar o telefone desta pessoa? Isso não pode ser desfeito.")) return;
+      if (apagar && !confirm("Desativar este contato? Os dados serão preservados e o contato poderá ser reativado.")) return;
       var st = art.querySelector("select").value, ob = art.querySelector("textarea").value;
       b.disabled = true; msg.className = "msg"; msg.textContent = "Salvando...";
       api("PATCH", "/api/admin/avaliacoes/" + id + "/contato", { status: st, obs: ob, apagar: apagar }).then(function () {
-        var r = DATA.filter(function (x) { return x.id === id; })[0]; r.contato_status = st; r.contato_obs = ob || null; if (apagar) r.telefone = null;
+        var r = DATA.filter(function (x) { return x.id === id; })[0]; r.contato_status = st; r.contato_obs = ob || null; if (apagar) { r.telefone = null; r.contato_ativo = 0; }
         updBadge(); if (apagar || (CT.st && CT.st !== st)) viewCtt(); else { msg.className = "msg ok"; msg.textContent = "Salvo."; b.disabled = false; art.querySelector("h3 .bdg").textContent = STL[st]; }
       }).catch(function (e) { if (falhou(e)) return; b.disabled = false; msg.textContent = e.message; });
     };
@@ -260,12 +263,13 @@ function viewCtt() {
 
 /* ---------- Perguntas (gerente: todos os setores; administrador: o seu setor) ---------- */
 var TIPOS = [["escala", "Nota de satisfação (5 níveis)"], ["positivos", "Aspectos positivos (múltipla escolha)"], ["negativos", "Aspectos a aprimorar (múltipla escolha)"]];
-var QL = [], QREM = [], MAXQ = 30, QDIRTY = false, QBUSY = false;
+var QSHOW = false;
+var QL = [], MAXQ = 30, QDIRTY = false, QBUSY = false;
 window.addEventListener("beforeunload", function (e) { if (QDIRTY || QBUSY) { e.preventDefault(); e.returnValue = ""; } });
 function viewPer() {
-  var ss = mySet(); if (!QS || !ss.some(function (s) { return s.id === QS; })) QS = ss[0].id;
-  $("tab").innerHTML = '<p class="mut">Configure até ' + MAXQ + ' perguntas por setor. Utilize os controles para editar, reordenar ou excluir perguntas e, ao concluir, selecione <strong>Salvar alterações</strong>. A pergunta de <strong>recomendação de 1 a 10</strong> é obrigatória e permite apenas a edição do enunciado e da posição. As perguntas de satisfação são obrigatórias; as de múltipla escolha são opcionais. As alterações serão aplicadas às próximas avaliações, preservando os enunciados e as respostas do histórico.</p>' +
-    (all() ? '<div class="filters">' + sel("qs", "Setor", setOpts(), QS) + "</div>" : "<h2>" + esc(sname(QS)) + "</h2>") + '<div id="qed"><p class="mut">Carregando…</p></div>';
+  var ss = mySet(); if (!ss.length) { $("tab").innerHTML = UI.empty("Nenhum setor disponível", "Ative um setor para editar as perguntas."); return; } if (!QS || !ss.some(function (s) { return s.id === QS; })) QS = ss[0].id;
+  $("tab").innerHTML = '<p class="mut">Configure até ' + MAXQ + ' perguntas por setor. Utilize os controles para editar, reordenar ou desativar perguntas e, ao concluir, selecione <strong>Salvar alterações</strong>. A pergunta de <strong>recomendação de 0 a 10</strong> é obrigatória e permite apenas a edição do enunciado e da posição. As perguntas de satisfação são obrigatórias; as de múltipla escolha são opcionais. As alterações serão aplicadas às próximas avaliações, preservando os enunciados e as respostas do histórico.</p>' +
+    (all() ? '<div class="filters">' + sel("qs", "Setor", setOpts(true), QS) + "</div>" : "<h2>" + esc(sname(QS)) + "</h2>") + '<div id="qed"><p class="mut">Carregando…</p></div>';
   if ($("qs")) $("qs").onchange = function () { if (QDIRTY && !window.confirm("Há alterações não salvas. Deseja descartá-las e trocar de setor?")) { this.value = QS; return; } QDIRTY = false; QS = this.value; loadQ(); };
   loadQ();
 }
@@ -274,20 +278,22 @@ function loadQ(depois) {
   return api("GET", "/api/admin/perguntas/" + setor).then(function (qs) {
     if (TAB !== "per" || QS !== setor || $("qed") !== target) return;
     QL = qs.map(function (q) { return { id: q.id, texto: q.texto, tipo: q.tipo, opcoesTxt: (q.opcoes || []).join("\n"), ativa: q.ativa }; });
-    QREM = []; QDIRTY = false; drawQ(); if (depois) depois();
+    QDIRTY = false; drawQ(); if (depois) depois();
   }).catch(function (e) { if (!falhou(e) && $("qed") === target && QS === setor && target) target.innerHTML = '<div class="note">' + esc(e.message) + "</div>"; });
 }
 function qmsg(t, ok) { var m = $("qmsg"); if (m) { m.className = "msg" + (ok ? " ok" : ""); m.textContent = t; } }
 function drawQ() {
-  var n = QL.length;
-  $("qed").innerHTML = QL.map(function (q, i) {
+  var n = QL.filter(function (q) { return q.ativa; }).length;
+  $("qed").innerHTML = '<label class="sh"><input type="checkbox" id="qshow"' + (QSHOW ? " checked" : "") + '> Mostrar perguntas desativadas</label>' + QL.map(function (q, i) {
+    if (!q.ativa && !QSHOW) return "";
     var nps = q.tipo === "nps", ch = q.tipo === "positivos" || q.tipo === "negativos";
-    return '<fieldset class="pnl qe" data-i="' + i + '" style="margin-bottom:12px"><legend><strong>Pergunta ' + (i + 1) + (nps ? " (recomendação de 1 a 10)" : "") + (q.id ? "" : " (nova)") + '</strong></legend>' +
-      '<div class="row qtools"><button type="button" class="ghost" data-a="up"' + (i === 0 ? " disabled" : "") + ' aria-label="Subir a pergunta ' + (i + 1) + '">↑ Subir</button><button type="button" class="ghost" data-a="down"' + (i === n - 1 ? " disabled" : "") + ' aria-label="Descer a pergunta ' + (i + 1) + '">↓ Descer</button>' + (nps ? "" : '<button type="button" class="ghost danger" data-a="del" aria-label="Excluir a pergunta ' + (i + 1) + '">Excluir</button>') + "</div>" +
+    return '<fieldset class="pnl qe' + (!q.ativa ? " inactive" : "") + '" data-i="' + i + '" style="margin-bottom:12px"><legend><strong>Pergunta ' + (i + 1) + (nps ? " (recomendação de 0 a 10)" : "") + (q.id ? "" : " (nova)") + '</strong></legend>' +
+      '<div class="row qtools"><button type="button" class="ghost" data-a="up"' + (i === 0 ? " disabled" : "") + ' aria-label="Subir a pergunta ' + (i + 1) + '">↑ Subir</button><button type="button" class="ghost" data-a="down"' + (i === QL.length - 1 ? " disabled" : "") + ' aria-label="Descer a pergunta ' + (i + 1) + '">↓ Descer</button>' + (nps ? "" : '<button type="button" class="ghost danger" data-a="del" aria-label="' + (q.ativa ? "Desativar" : "Reativar") + ' a pergunta ' + (i + 1) + '">' + (q.ativa ? "Desativar" : "Reativar") + '</button>') + "</div>" +
       '<div class="fld"><label for="qt' + i + '">Texto da pergunta</label><input id="qt' + i + '" class="qt" maxlength="160" value="' + esc(q.texto) + '"></div>' +
-      (nps ? '<p class="mut" style="margin:0">Escala de recomendação de 1 a 10. Pergunta obrigatória, que não pode ser desativada.</p>'
+      (nps ? '<p class="mut" style="margin:0">Escala de recomendação de 0 a 10. Pergunta obrigatória, que não pode ser desativada.</p>'
         : '<div class="fld">' + sel("qk" + i, "Tipo de resposta", TIPOS, q.tipo) + '</div><div class="fld qo-w"' + (ch ? "" : " hidden") + '><label for="qo' + i + '">Opções (uma por linha, de 2 a 10)</label><textarea id="qo' + i + '" class="qo" rows="5">' + esc(q.opcoesTxt) + '</textarea></div><label class="sh"><input type="checkbox" class="qa"' + (q.ativa ? " checked" : "") + "> Mostrar esta pergunta na pesquisa</label>") + "</fieldset>";
   }).join("") + '<section class="pnl qadd"><h3>Adicionar nova pergunta</h3><p class="mut">Selecione o formato da resposta e adicione a pergunta ao formulário deste setor.</p><div class="row qadd-controls">' + sel("qnt", "Formato da resposta", TIPOS, "escala") + '<button type="button" class="btn" id="qadd"' + (n >= MAXQ ? " disabled" : "") + '>+ Adicionar pergunta</button></div><p class="mut qcount" role="status">' + n + " de " + MAXQ + ' perguntas cadastradas.' + (n >= MAXQ ? ' Limite de perguntas atingido.' : '') + '</p></section><div class="row"><button type="button" class="btn" id="qsave">Salvar alterações</button></div><p class="msg" id="qmsg" role="status"></p>';
+  $("qshow").onchange = function () { QSHOW = this.checked; drawQ(); };
   var box = $("qed");
   box.oninput = function (e) {
     var f = e.target.closest(".qe"); if (!f) return; var q = QL[+f.dataset.i];
@@ -298,12 +304,12 @@ function drawQ() {
     var f = e.target.closest(".qe"); if (!f) return; var q = QL[+f.dataset.i];
     QDIRTY = true;
     if (e.target.tagName === "SELECT") { q.tipo = e.target.value; f.querySelector(".qo-w").hidden = !(q.tipo === "positivos" || q.tipo === "negativos"); }
-    else if (e.target.classList.contains("qa")) q.ativa = e.target.checked;
+    else if (e.target.classList.contains("qa")) { if (!e.target.checked && !window.confirm("Desativar esta pergunta? O histórico será preservado.")) { e.target.checked = true; return; } q.ativa = e.target.checked; drawQ(); }
   };
   box.onclick = function (e) {
     var b = e.target.closest("button"); if (!b || b.disabled) return;
     if (b.id === "qadd") {
-      if (QL.length >= MAXQ) return;
+      if (QL.filter(function (q) { return q.ativa; }).length >= MAXQ) return;
       var t = $("qnt").value;
       var modelos = { escala: ["Como você avalia o atendimento prestado pela equipe?", ""], positivos: ["Quais aspectos do atendimento você considera positivos?", "Atenção da equipe\nClareza das informações\nConforto do ambiente"], negativos: ["Quais aspectos do atendimento precisam ser aprimorados?", "Tempo de espera\nClareza das informações\nNada a melhorar"] };
       QDIRTY = true; QL.push({ id: null, texto: modelos[t][0], tipo: t, opcoesTxt: modelos[t][1], ativa: true }); drawQ();
@@ -314,9 +320,8 @@ function drawQ() {
     if (a === "up" && i > 0) { QDIRTY = true; var x = QL[i]; QL[i] = QL[i - 1]; QL[i - 1] = x; drawQ(); }
     else if (a === "down" && i < QL.length - 1) { QDIRTY = true; var y = QL[i]; QL[i] = QL[i + 1]; QL[i + 1] = y; drawQ(); }
     else if (a === "del") {
-      if (!window.confirm("Excluir esta pergunta? As respostas que ela já recebeu continuam guardadas nos resultados.")) return;
-      if (QL[i].id) QREM.push(QL[i].id);
-      QDIRTY = true; QL.splice(i, 1); drawQ();
+      if (QL[i].ativa && !window.confirm("Desativar esta pergunta? O histórico será preservado e ela poderá ser reativada.")) return;
+      QDIRTY = true; QL[i].ativa = !QL[i].ativa; drawQ();
     }
   };
 }
@@ -329,7 +334,7 @@ function salvarQ() {
   var out = QL.map(function (q) {
     var ch = q.tipo === "positivos" || q.tipo === "negativos";
     return { id: q.id || undefined, texto: q.texto, tipo: q.tipo, opcoes: ch ? q.opcoesTxt.split("\n").map(function (x) { return x.trim(); }).filter(Boolean) : null, ativa: q.tipo === "nps" ? true : q.ativa };
-  }).concat(QREM.map(function (id) { return { id: id, remover: true }; }));
+  });
   QBUSY = true;
   document.querySelectorAll("#qed input,#qed select,#qed textarea,#qed button,#qs").forEach(function (el) { el.disabled = true; });
   qmsg("Salvando...");
@@ -375,16 +380,18 @@ function viewSet() {
       return carregarSetores().then(drawSet);
     }).catch(function (x) { if (!falhou(x)) m.textContent = x.message; });
   };
-  carregarSetores().then(drawSet).catch(function (e) { if (!falhou(e)) $("slist").innerHTML = '<div class="note">' + esc(e.message) + "</div>"; });
+  carregarSetores().then(drawSet).catch(function (e) { if (!falhou(e)) $("slist").innerHTML = '<label class="sh"><input type="checkbox" id="sshow"' + (SSHOW ? " checked" : "") + '> Mostrar setores desativados</label>' + '<div class="note">' + esc(e.message) + "</div>"; });
 }
+var SSHOW = false, USHOW = false;
 function drawSet() {
   var el = $("slist"); if (!el) return;
-  el.innerHTML = '<div class="tbl-wrap"><table class="tbl"><caption class="sr">Setores do hospital</caption><thead><tr><th>Setor</th><th>Situação</th><th>Perguntas</th><th>Avaliações</th><th>Link da pesquisa</th><th>Ações</th></tr></thead><tbody>' +
-    S.map(function (s, i) {
-      return '<tr data-id="' + esc(s.id) + '"><td><strong>' + esc(s.nome) + "</strong></td><td>" + (s.ativo ? '<span class="bdg live">Ativo</span>' : '<span class="bdg">Desativado</span>') + "</td><td>" + s.perguntas + "</td><td>" + s.avaliacoes + '</td><td class="slink"><code>' + esc(baseUrl()) + '/?setor=' + esc(s.id) + '</code> <button class="ghost" data-a="cp">Copiar link</button></td><td><div class="row">' +
+  el.innerHTML = '<label class="sh"><input type="checkbox" id="sshow"' + (SSHOW ? ' checked' : '') + '> Mostrar setores desativados</label><div class="tbl-wrap"><table class="tbl"><caption class="sr">Setores do hospital</caption><thead><tr><th>Setor</th><th>Situação</th><th>Perguntas</th><th>Avaliações</th><th>Link da pesquisa</th><th>Ações</th></tr></thead><tbody>' +
+    S.filter(function (s) { return SSHOW || s.ativo; }).map(function (s, i) {
+      return '<tr class="' + (s.ativo ? "" : "inactive") + '" data-id="' + esc(s.id) + '"><td><strong>' + esc(s.nome) + "</strong></td><td>" + (s.ativo ? '<span class="bdg live">Ativo</span>' : '<span class="bdg">Desativado</span>') + "</td><td>" + s.perguntas + "</td><td>" + s.avaliacoes + '</td><td class="slink"><code>' + esc(baseUrl()) + '/?setor=' + esc(s.id) + '</code> <button class="ghost" data-a="cp">Copiar link</button></td><td><div class="row">' +
         '<button class="ghost" data-a="up"' + (i === 0 ? " disabled" : "") + ' aria-label="Subir ' + esc(s.nome) + '">↑</button><button class="ghost" data-a="down"' + (i === S.length - 1 ? " disabled" : "") + ' aria-label="Descer ' + esc(s.nome) + '">↓</button>' +
         '<button class="ghost" data-a="qr"' + (s.ativo ? "" : ' disabled title="Ative o setor para gerar o QR Code"') + '>QR Code</button><button class="ghost" data-a="rn">Renomear</button><button class="ghost" data-a="pq">Perguntas</button><button class="btn o" data-a="tg">' + (s.ativo ? "Desativar" : "Ativar") + "</button></div></td></tr>";
     }).join("") + "</tbody></table></div>";
+  $("sshow").onchange = function () { SSHOW = this.checked; drawSet(); };
   el.onclick = function (e) {
     var b = e.target.closest("button"); if (!b) return; var tr = b.closest("tr"), id = tr.dataset.id, a = b.dataset.a, s = S.filter(function (x) { return x.id === id; })[0];
     function patch(corpo) { api("PATCH", "/api/admin/setores/" + id, corpo).then(carregarSetores).then(drawSet).catch(function (x) { if (!falhou(x)) { var m = $("smsg"); m.className = "msg"; m.textContent = x.message; window.scrollTo(0, 0); } }); }
@@ -407,9 +414,10 @@ function viewEq() {
       : "Crie contas de <strong>visualizador</strong> para o seu setor. Elas só consultam os resultados e nunca veem telefones. Apenas o gerente pode criar administradores.") + ' A senha provisória deve ter pelo menos 8 caracteres e até 72 bytes. A pessoa deverá trocá-la no primeiro acesso.</p><section class="pnl" style="margin-bottom:14px"><h3>Nova conta</h3><form id="nf" novalidate class="cards" style="align-items:end">' +
       fld("nn", "Nome completo", "text", 'maxlength="100" autocomplete="off" required') + fld("ne", "E-mail", "email", 'maxlength="150" autocomplete="off" required') + fld("np", "Senha provisória", "password", 'autocomplete="new-password" required') +
       '<div class="fld"><label for="nr">Perfil</label><select id="nr">' + opts.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") + '</select></div><div class="fld" id="nsw"><label for="ns">Setor</label><select id="ns"></select></div><div class="fld"><button class="btn" type="submit">Criar conta</button></div></form><p class="msg" id="nmsg" role="status"></p></section>' +
-      '<div class="box tbl-wrap"><table class="tbl"><caption class="sr">Contas da equipe</caption><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead><tbody>' + (us.length ? us.map(function (u) {
-        return '<tr data-id="' + u.id + '"><td>' + esc(u.nome) + "</td><td>" + esc(u.email) + "</td><td>" + esc(papelTxt(u)) + "</td><td>" + (u.ativo ? "Ativa" : "Desativada") + "</td><td>" + (u.email === ME.email ? '<span class="mut">Sua conta</span>' : '<div class="row"><button class="btn o" data-a="tog">' + (u.ativo ? "Desativar" : "Ativar") + '</button><button class="btn o" data-a="pw">Nova senha</button></div>') + "</td></tr>";
+      '<label class="sh"><input type="checkbox" id="ushow"' + (USHOW ? " checked" : "") + '> Mostrar contas desativadas</label><div class="box tbl-wrap"><table class="tbl"><caption class="sr">Contas da equipe</caption><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead><tbody>' + (us.length ? us.filter(function (u) { return USHOW || u.ativo; }).map(function (u) {
+        return '<tr class="' + (u.ativo ? "" : "inactive") + '" data-id="' + u.id + '"><td>' + esc(u.nome) + "</td><td>" + esc(u.email) + "</td><td>" + esc(papelTxt(u)) + "</td><td>" + (u.ativo ? "Ativa" : "Desativada") + "</td><td>" + (u.email === ME.email ? '<span class="mut">Sua conta</span>' : '<div class="row"><button class="btn o" data-a="tog">' + (u.ativo ? "Desativar" : "Ativar") + '</button><button class="btn o" data-a="pw">Nova senha</button></div>') + "</td></tr>";
       }).join("") : '<tr><td colspan="5" class="mut">Nenhuma conta ainda.</td></tr>') + '</tbody></table></div><p class="msg" id="emsg" role="status"></p>';
+    $("ushow").onchange = function () { USHOW = this.checked; viewEq(); };
     var tg = function () {
       var r = $("nr").value, w = $("nsw");
       if (!isG() || r === "gerente") { w.hidden = true; return; }
@@ -426,7 +434,7 @@ function viewEq() {
     document.querySelectorAll("tr[data-id] button").forEach(function (b) {
       b.onclick = function () {
         var id = +b.closest("tr").dataset.id, m = $("emsg"), corpo;
-        if (b.dataset.a === "tog") corpo = { ativo: b.textContent === "Ativar" };
+        if (b.dataset.a === "tog") { corpo = { ativo: b.textContent === "Ativar" }; if (!corpo.ativo && !window.confirm("Desativar esta conta? O histórico será preservado.")) return; }
         else { var s = prompt("Defina uma senha provisória (pelo menos 8 caracteres e até 72 bytes). A troca será obrigatória no próximo acesso:"); if (!s) return; corpo = { senha: s }; }
         m.className = "msg"; m.textContent = "Salvando...";
         api("PATCH", "/api/admin/usuarios/" + id, corpo).then(function () { if (corpo.senha) { m.className = "msg ok"; m.textContent = "Senha alterada."; } else viewEq(); }).catch(function (x) { if (!falhou(x)) m.textContent = x.message; });

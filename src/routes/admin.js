@@ -6,6 +6,12 @@ const equipe = exigirPapel('gerente', 'admin');
 const r = express.Router();
 r.use(exigirLogin);
 
+r.get('/tv', exigirPapel('gerente'), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const token = process.env.TV_TOKEN;
+  res.redirect('/tv.html' + (token ? '?token=' + encodeURIComponent(token) : ''));
+});
+
 r.get('/avaliacoes', c.avaliacoes);
 r.get('/avaliacoes/paginas', c.paginas);
 r.get('/auditoria', exigirPapel('gerente'), c.auditoria);

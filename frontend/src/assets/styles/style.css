@@ -37,7 +37,8 @@ button{transition:transform .08s,border-color .15s,background .15s;font:inherit;
 .chip{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:11px 18px;min-height:48px;box-shadow:var(--sh)}.chip:hover{border-color:var(--pri)}
 .chip[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--on);font-weight:600}
 .chip[aria-pressed=true]::before{content:"✓ "}
-.nps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 6px}
+.nps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px}
+@media(min-width:600px){.nps{grid-template-columns:repeat(11,minmax(0,1fr))}}
 .nps button{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:.95rem;box-shadow:var(--sh)}
 .nps svg{width:78%;max-width:44px;height:auto}
 .nps button[aria-pressed=true]{border-color:var(--ink);background:var(--pri2);transform:scale(1.08)}

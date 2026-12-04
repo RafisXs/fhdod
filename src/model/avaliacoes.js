@@ -1,6 +1,7 @@
 const { pool } = require('../db');
 const { asJson } = require('../utils/util');
 const { escopo } = require('../middleware/auth');
+const metrics = require('../../shared/metrics');
 
 // Lê avaliações (já no formato usado pelo painel), respeitando o alcance do perfil.
 async function carregarAvaliacoes(user, { where = '', params = [], limite = 500, antes = null } = {}) {
@@ -9,14 +10,16 @@ async function carregarAvaliacoes(user, { where = '', params = [], limite = 500,
   const so = escopo(user);
   if (so) { w.push('a.setor_id = ?'); pr.push(so); }
   // Visualizador nunca recebe telefone nem anotações de contato
-  const ct = user.papel === 'visualizador' ? 'NULL AS telefone, NULL AS contato_status, NULL AS contato_obs' : 'a.telefone, a.contato_status, a.contato_obs';
+  const ct = user.papel === 'visualizador'
+    ? 'NULL AS telefone, NULL AS contato_status, NULL AS contato_obs, 0 AS contato_disponivel, 0 AS contato_ativo'
+    : 'IF(a.contato_ativo = 1, a.telefone, NULL) AS telefone, a.contato_status, a.contato_obs, (a.telefone IS NOT NULL) AS contato_disponivel, a.contato_ativo';
   if (where) { w.push(where); pr.push(...params); }
   if (antes !== null) { w.push('a.id < ?'); pr.push(antes); }
   const [rows] = await pool.query(
     `SELECT a.id, DATE_FORMAT(a.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em, a.setor_id AS setor, a.nps, a.nota_media, a.abaixo_media,
             a.data_atendimento, a.turno, a.respondente, a.tipo_atendimento, ${ct}
        FROM avaliacoes a ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY a.id DESC LIMIT ?`, [...pr, limite]);
-  const mapa = new Map(rows.map((r) => [r.id, Object.assign(r, { abaixo_media: !!r.abaixo_media, pos: [], neg: [], ns: [] })]));
+  const mapa = new Map(rows.map((r) => [r.id, Object.assign(r, { nota_media: metrics.valid(r.nota_media) ? Number(r.nota_media) : null, nps: metrics.valid(r.nps) ? Number(r.nps) : null, abaixo_media: !!r.abaixo_media, pos: [], neg: [], ns: [] })]));
   if (mapa.size) {
     const [rs] = await pool.query('SELECT avaliacao_id, tipo, valor_num, valores FROM respostas WHERE avaliacao_id IN (?)', [[...mapa.keys()]]);
     for (const r of rs) {

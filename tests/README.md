@@ -7,8 +7,16 @@ Execute os comandos na raiz do repositório. Os testes estão separados por fina
 | `api/` | `api.test.js` | `npm test`, contra servidor de teste já preparado. |
 | `security/` | `seguranca.test.js` | `npm run test:seguranca`, somente no banco temporário autorizado. |
 | `e2e/` | `painel.test.cjs` | `npm run test:painel`, prepara e executa toda a validação. |
+| `e2e/` | `nps.test.cjs` | `npm run test:nps`, onze rostos e API em banco descartável. |
+| `e2e/` | `login.test.cjs` | `node --test tests/e2e/login.test.cjs`, contraste e responsividade do login sem banco. |
+| `e2e/` | `swagger.test.cjs` | `npm run test:swagger`, renderiza a documentação no Chrome sem banco. |
+| `e2e/` | `tv-layout.test.cjs` | `npm run test:tv`, verifica resolução, sobreposição e falha de conexão sem banco. |
 | `unit/` | `ambiente.test.js` | `npm run test:unit`, valida configuração sem banco. |
 | `integration/` | `relatorios.test.js` | `npm run test:volume`, executado pela suíte completa em banco temporário. |
+
+Os testes unitários também validam percentuais, médias com valores DECIMAL em texto, entradas inválidas, cobertura/validade OpenAPI e os recursos do Swagger. A suíte de API verifica desativação e reativação de perguntas e contatos, preservação dos IDs e recuperação do telefone original. Os testes E2E exercitam os botões reais e os estados inativos.
+
+Os testes isolados de TV e Swagger substituem o acesso ao pool por fixtures ou por uma função que recusa consultas: não leem nem gravam o MySQL. A TV é medida em 1920×1080, 1366×768, 768×900 e 360×900; a verificação inclui os limites internos dos cartões, além das dimensões da página. Os dois testes fazem parte de `test:painel` e, portanto, da validação existente no CI.
 
 ## Suíte completa
 

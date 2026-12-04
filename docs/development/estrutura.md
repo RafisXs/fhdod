@@ -10,12 +10,8 @@ O backend fica em `src/`, com comandos e dependências no `package.json` da raiz
 | `frontend/src/assets/styles/` | Estilos da pesquisa, painel, privacidade, TV e QR. |
 | `frontend/src/assets/vendor/` | Biblioteca QR com licença original. |
 | `frontend/src/components/common/` | Componentes visuais compartilhados. |
-| `frontend/src/components/ui/` | Campos e seletores reutilizados nas telas. |
+| `frontend/src/components/ui/` | Campos, seletores, indicadores e estados vazios reutilizados nas telas. |
 | `frontend/src/components/layout/` | Renderização, foco e rodapé compartilhados. |
-| `frontend/src/hooks/` | Comportamentos reutilizáveis, em JavaScript nativo. |
-| `frontend/src/context/` | Contextos compartilhados entre telas, sem React. |
-| `frontend/src/store/` | Estado de interface compartilhado. |
-| `frontend/src/routes/` | Mapa conceitual das páginas do frontend. |
 | `frontend/src/App.js` | Ponto de composição documentado; não é componente React. |
 | `frontend/src/pages/` | HTML e comportamento de cada tela. |
 | `frontend/src/services/api.js` | Requisições HTTP, cookies e tratamento de erros. |
@@ -29,7 +25,8 @@ Os scripts são carregados em ordem pelos HTMLs. O Express serve apenas os recur
 | Caminho | Responsabilidade |
 | --- | --- |
 | `src/config/` | Carregamento das variáveis de ambiente. |
-| `src/db/` | Pool MySQL e migrações de esquema. |
+| `src/db/` | Pool MySQL e migrações de esquema, incluindo recomendação 0–10. |
+| `src/docs/` | Contrato OpenAPI e interface Swagger UI. |
 | `src/routes/` | Endpoints e associação de controllers e middleware. |
 | `src/controller/` | Leitura de pedidos e construção das respostas HTTP. |
 | `src/middleware/` | Cookies, permissões, proteção de requisições e limites. |
@@ -49,4 +46,19 @@ O schema permanece em `database/schema.sql`; comandos administrativos em `script
 
 A raiz do repositório contém `package.json` e o lockfile único. Evidências, capturas e perfis temporários ficam em `verification/`, fora do Git. Dependências do servidor ficam na raiz e o frontend é o único workspace npm.
 
-Hooks e context são módulos JavaScript nativos, sem dependência de React. Uploads exigem uma funcionalidade correspondente antes de criar armazenamento no servidor.
+O guia [frontend.md](frontend.md) reúne as orientações de estado e comportamentos reutilizáveis. Uploads exigem uma funcionalidade correspondente antes de criar armazenamento no servidor.
+
+## Cálculos compartilhados e testes
+
+`shared/metrics.js` reúne os cálculos usados pelo navegador e pelo servidor. Não contém configuração nem credenciais.
+
+| Pasta | Finalidade |
+| --- | --- |
+| `tests/unit/` | Validações, cálculos, contrato OpenAPI e renderização isolada. |
+| `tests/api/` | Contratos HTTP e autorização por perfil. |
+| `tests/security/` | Sessões, auditoria e reversão de operações. |
+| `tests/integration/` | Agregações, paginação e exportação com volume. |
+| `tests/e2e/` | Navegação real, NPS 0–10, login, TV e Swagger. |
+| `tests/helpers/` | Infraestrutura compartilhada de navegador. |
+
+`verification/`, `.env`, backups e dependências são locais e ignorados pelo Git. A pasta vazia `backend/` foi retirada; o servidor permanece em `src/`.

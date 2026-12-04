@@ -1,5 +1,6 @@
 // Rotas públicas: pesquisa de satisfação, login e TV Wall.
 const crypto = require('crypto');
+const metrics = require('../../shared/metrics');
 const bcrypt = require('bcryptjs');
 const { pool } = require('../db');
 const { emitirLogin, sairLogin, exigirLogin } = require('../middleware/auth');
@@ -118,17 +119,23 @@ exports.tv = async (req, res) => {
     `SELECT DATE_FORMAT(a.criado_em, '%Y-%m-%d') AS dia, COUNT(*) AS n FROM avaliacoes a
       WHERE a.status = 'concluida' AND a.criado_em >= DATE_SUB(CURDATE(), INTERVAL 13 DAY) GROUP BY dia ORDER BY dia`);
   const n = Number(t.total) || 0;
-  const nps = (pro, det, q) => (q ? Math.round((100 * (Number(pro) - Number(det))) / q) : null);
+  const nps = (pro, det, q) => (Number(q) > 0 ? metrics.percent(metrics.number(pro) - metrics.number(det), q) : null);
+  const [[operacao]] = await pool.query(`SELECT
+    SUM(status = 'rascunho' AND atualizado_em >= DATE_SUB(NOW(), INTERVAL 30 MINUTE) AND EXISTS (SELECT 1 FROM respostas r WHERE r.avaliacao_id = a.id)) AS respondendo,
+    SUM(status = 'rascunho' AND atualizado_em < DATE_SUB(NOW(), INTERVAL 30 MINUTE) AND atualizado_em >= DATE_SUB(NOW(), INTERVAL 7 DAY) AND EXISTS (SELECT 1 FROM respostas r WHERE r.avaliacao_id = a.id)) AS incompletas,
+    SUM(status = 'concluida' AND atualizado_em >= DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS concluidasHoje
+    FROM avaliacoes a`);
   res.json({
     atualizadoEm: new Date().toISOString(),
     total: n,
     hoje: Number(t.hoje) || 0,
     nota: t.nota == null ? null : Number(t.nota),
     nps: nps(t.pro, t.det, n),
-    satisfeitos: s.n ? Math.round((100 * Number(s.ok)) / Number(s.n)) : null,
+    satisfeitos: metrics.percent(s.ok, s.n),
     abaixoMedia: Number(t.abaixo) || 0,
     setores: setores.map((x) => ({ id: x.id, nome: x.nome, respostas: Number(x.respostas), nota: x.nota == null ? null : Number(x.nota), nps: nps(x.pro, x.det, Number(x.respostas)) })),
     serie: serie.map((x) => ({ dia: x.dia, n: Number(x.n) })),
+    operacao: Object.fromEntries(Object.entries(operacao).map(([key, value]) => [key, metrics.number(value)])),
   });
 };
 

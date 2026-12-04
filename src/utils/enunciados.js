@@ -61,7 +61,7 @@ module.exports = [
   ],
   [
     "De 1 a 10, qual a chance de você recomendar o hospital a um amigo ou familiar?",
-    "Em uma escala de 1 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?"
+    "Em uma escala de 0 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?"
   ],
   [
     "O que foi bom no atendimento?",

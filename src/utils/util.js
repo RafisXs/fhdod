@@ -12,9 +12,9 @@ const RESPONDENTES = ['Paciente', 'Familiar'];
 const TIPOS = ['SUS', 'Plano de Saúde', 'Particular'];
 const STATUS = ['pendente', 'contatado', 'resolvido'];
 const ABAIXO_MEDIA = 3; // média das perguntas de nota abaixo disso = abaixo da média
-const NPS_ORDEM = 3; // posição fixa da pergunta de recomendação (carinhas de 1 a 10)
+const NPS_ORDEM = 3; // posição fixa da pergunta de recomendação (carinhas de 0 a 10)
 const MAX_PERGUNTAS = 30; // limite técnico por setor (evita pesquisa interminável e abuso)
-const NPS_TEXTO_PADRAO = 'Em uma escala de 1 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?';
+const NPS_TEXTO_PADRAO = 'Em uma escala de 0 a 10, qual é a probabilidade de você recomendar este hospital a um familiar ou amigo?';
 // Perguntas de um setor recém-criado (o gerente ou o admin do setor edita depois)
 const PERGUNTAS_PADRAO = [
   { tipo: 'escala', texto: 'Como você avalia o atendimento prestado pela equipe?' },

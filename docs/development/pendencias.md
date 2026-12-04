@@ -12,7 +12,7 @@ Esta lista distingue entregas desta rodada de requisitos ainda pendentes. Não r
 | 2FA por aplicativo autenticador para gerente | Pendente: incluir cadastro confirmado, proteção do segredo, códigos de recuperação, revogação e processo de recuperação de conta. |
 | Aviso de privacidade e aceite na pesquisa | Caixa compacta e desmarcada no início. Após concordar, cada resposta é salva em tempo real; a primeira gravação registra versão/horário do aceite. Texto e canal de atendimento ainda sujeitos à aprovação do encarregado do hospital. Autorização opcional do telefone permanece separada. |
 | Retenção de telefones e atendimento a exclusão | Pendente de prazo, marco inicial, política de backups e fluxo aprovado; não foi aplicada eliminação automática. “90 dias após atendimento” é proposta, não política vigente. |
-| Escala 0–10, setores e textos oficiais | Pendente de homologação com formulário FM-NEG-0.083 e responsáveis do hospital. Escala atual preservada em 1–10. |
+| Escala 0–10, setores e textos oficiais | Pendente de homologação com formulário FM-NEG-0.083 e responsáveis do hospital. Escala atual implementada em 0–10; homologação institucional pendente. |
 | E-mail de avaliação baixa e queda semanal | Pendente de SMTP, destinatários e regras; evitar incluir telefone ou conteúdo sensível no e-mail. |
 | Metas por setor e comparação na TV | Pendente de metas e regras aprovadas; comparação de períodos existente no painel permanece. |
 | Relatório mensal em PDF por setor | Pendente. Impressão do painel e exportação Excel permanecem disponíveis. |

@@ -21,6 +21,8 @@ const pool = mysql.createPool({
   port: process.env.DB_PORT,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
+  // DECIMAL (ex.: nota_media) precisa chegar como número, não texto concatenável.
+  decimalNumbers: true,
   ssl: obterSsl(),
   waitForConnections: false,
   connectionLimit: 10,

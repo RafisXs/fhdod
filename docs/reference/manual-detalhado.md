@@ -45,7 +45,7 @@ Evidências da rodada: [relatório de testes de segurança](../reports/2026-10-2
 
 **Pesquisa (pacientes e familiares, sem login) - `/`**
 
-- Escolha do setor e perguntas **sem limite fixo de 5** (até 30 por setor). O padrão de cada setor é: duas de nota (5 níveis), a **recomendação de 1 a 10 com carinhas na 3ª posição**, uma de pontos positivos e uma de pontos a melhorar. Cada setor tem exatamente uma pergunta de recomendação, que não pode ser excluída.
+- Escolha do setor e perguntas **sem limite fixo de 5** (até 30 por setor). O padrão de cada setor é: duas de nota (5 níveis), a **recomendação de 0 a 10 com carinhas na 3ª posição**, uma de pontos positivos e uma de pontos a melhorar. Cada setor tem exatamente uma pergunta de recomendação, que não pode ser excluída.
 - **Gravação em tempo real:** após o aceite inicial, cada resposta é salva como rascunho, permitindo acompanhamento no painel ao vivo. O envio final reenvia as respostas como garantia e conclui a avaliação. Somente avaliações concluídas entram nos indicadores.
 - Passo final: dia do atendimento, turno (Dia ou Noite), paciente ou familiar e tipo de atendimento (SUS, Plano de Saúde ou Particular).
 - Quando a nota fica abaixo da média, aparece um campo **opcional** de telefone, com autorização expressa de contato, para a gestão do setor ligar e entender o que houve.
@@ -59,7 +59,7 @@ Evidências da rodada: [relatório de testes de segurança](../reports/2026-10-2
 - Resultados: indicadores, gráficos, ranking por setor, filtros (período, setor, turno, tipo de atendimento), comparação com o período anterior, impressão e exportação em Excel.
 - Contatos: respondentes que autorizaram o acompanhamento, com situação (pendente, contatado, resolvido), observações e botões **Ligar** e **WhatsApp**. A ligação utiliza `tel:` e depende de um aplicativo compatível no dispositivo. O WhatsApp abre uma conversa com o número informado, em nova aba, sem enviar mensagem automaticamente. Abrir um canal não altera a situação do contato; a equipe deve registrar e salvar o acompanhamento.
 - **Ao vivo:** no topo de Resultados, um painel mostra quem está respondendo agora e quem não terminou, com as respostas já dadas (nota, recomendação, pontos positivos e a melhorar). Cada resposta aparece quando o paciente avança, e o painel se atualiza sozinho a cada 8 segundos. Esses rascunhos não entram nos indicadores, que contam só as avaliações enviadas. Quando alguém termina, os indicadores se atualizam sozinhos. Respeita o setor de cada perfil e nunca mostra telefone.
-- Perguntas: **adicionar, excluir, reordenar (subir e descer)**, editar texto, tipo e opções, e ativar ou desativar. A pergunta de recomendação (1 a 10) é protegida: dá para mudar o texto e a posição, não excluir. Perguntas excluídas não apagam as respostas já dadas.
+- Perguntas: **adicionar, desativar/reativar, reordenar (subir e descer)**, editar texto, tipo e opções, e ativar ou desativar. A pergunta de recomendação (0 a 10) é protegida: dá para mudar o texto e a posição, não desativar. Perguntas desativadas preservam o cadastro e as respostas já dadas.
 - **Setores (só o gerente):** criar setor novo (nasce com 5 perguntas padrão e o seu link da pesquisa para virar QR Code), renomear, mudar a ordem, ativar e desativar. Setor desativado some da pesquisa e da TV, mas o histórico fica. Não há exclusão definitiva.
 - **QR Code pelo painel:** na aba Setores, cada setor tem o botão **QR Code**, que abre um cartaz A4 pronto para imprimir (ou salvar em PDF), com o logo, o nome do setor e o QR Code, e permite baixar o QR em PNG ou SVG. Há também o botão para imprimir os cartazes de todos os setores ativos de uma vez. O QR é gerado no próprio navegador (biblioteca local, sem site externo). Informe antes o **endereço do site publicado** (campo na aba Setores, guardado neste navegador): um QR com `localhost` só funciona no seu computador.
 - **Resultado por pergunta:** em Resultados, nota média, NPS e opções mais escolhidas de cada pergunta, inclusive as novas.
@@ -87,7 +87,7 @@ Evidências da rodada: [relatório de testes de segurança](../reports/2026-10-2
 | Ver telefones e registrar contato | Sim | Sim (do seu setor) | **Nunca** |
 | Alterar a própria senha | Sim | Sim | Sim |
 | Consultar auditoria | Sim | Não | Não |
-| Adicionar, excluir, reordenar e editar perguntas | Todos os setores | Somente o seu setor | Não |
+| Adicionar, desativar/reativar, reordenar e editar perguntas | Todos os setores | Somente o seu setor | Não |
 | Criar, renomear, ordenar e desativar setores | **Sim (só ele)** | Não | Não |
 | Equipe | Cria e gerencia todas as contas, **sendo o único que cria administradores** (1 por setor) e outros gerentes | Cria e gerencia apenas visualizadores do seu setor; não cria admins nem muda perfis | Não |
 | Atalho da TV Wall no painel | Sim | Não | Não |
@@ -277,7 +277,7 @@ Todas as respostas são JSON, exceto a exportação em Excel. Pedidos que altera
 | GET | `/api/admin/avaliacoes/paginas?antes=<id>` | Todos, respeitando o setor; lotes de até 500 registros com cursor `proxima`. |
 | GET | `/api/admin/export.xlsx` | Todos |
 | PATCH | `/api/admin/avaliacoes/:id/contato` | Gerente, administrador |
-| GET, PUT | `/api/admin/perguntas/:setor` | Gerente, administrador (salva a lista inteira: novas, ordem, exclusões) |
+| GET, PUT | `/api/admin/perguntas/:setor` | Gerente, administrador (salva a lista inteira: novas, ordem, desativação e reativação) |
 | GET | `/api/admin/setores` | Todos os perfis (lista com ativos e desativados) |
 | POST, PATCH | `/api/admin/setores`, `/api/admin/setores/:id` | Somente o gerente (criar, renomear, mover, ativar e desativar) |
 | GET | `/api/admin/resultado-perguntas` | Todos, dentro do alcance (nota, NPS e opções por pergunta) |
@@ -319,7 +319,7 @@ Linux e macOS:
 BASE_URL=http://localhost:3000 TEST_GERENTE_EMAIL=gerente@exemplo.com TEST_GERENTE_SENHA=sua-senha npm test
 ```
 
-Os 23 testes cobrem: conexão, perguntas, proteção CSRF, login, registro de avaliação, gravação em tempo real (rascunho), painel ao vivo, página do QR Code, setores novos, perguntas além de 5 (adicionar, reordenar, excluir), regras do telefone, validações, os três perfis (inclusive 1 administrador por setor), edição de perguntas, contatos, Excel, TV Wall e regras de segurança da equipe.
+Os 23 testes cobrem: conexão, perguntas, proteção CSRF, login, registro de avaliação, gravação em tempo real (rascunho), painel ao vivo, página do QR Code, setores novos, perguntas além de 5 (adicionar, reordenar, desativar e reativar), regras do telefone, validações, os três perfis (inclusive 1 administrador por setor), edição de perguntas, contatos, Excel, TV Wall e regras de segurança da equipe.
 
 Para validar o painel em navegador real no Windows, com o Google Chrome instalado, execute `npm.cmd run test:painel`. Esse comando cria um banco temporário exclusivo, executa os testes da API e verifica filtros, gráficos, contatos e edição de perguntas no navegador, sem inserir dados de teste no banco da aplicação. O usuário MySQL configurado precisa ter permissão para criar e remover esse banco temporário. As capturas de tela são gravadas em `verification/screenshots/`.
 
@@ -351,7 +351,7 @@ O teste de navegador utiliza Node.js com `WebSocket` global e Chrome no caminho 
 
 - A proteção contra envios falsos na pesquisa é um campo escondido e um tempo mínimo no navegador, somada ao limite de envios por endereço. Para proteção forte, o ideal é um captcha validado no servidor.
 - O painel percorre todas as páginas de avaliações; parte dos gráficos ainda é calculada no navegador. Com volume muito alto, memória e tempo de carregamento devem ser homologados e a agregação dos demais indicadores deve ser transferida ao banco.
-- A escala de recomendação vai de 1 a 10 e o NPS oficial usa 0 a 10, então a comparação direta com o formulário em papel pode ter pequenas diferenças.
+- A escala de recomendação vai de 0 a 10 e o NPS oficial usa 0 a 10, então a comparação direta com o formulário em papel pode ter pequenas diferenças.
 - O servidor não faz HTTPS sozinho. Em produção, publique atrás de um proxy com HTTPS e use `COOKIE_SECURE=true` e `TRUST_PROXY`.
 - Não há recuperação de senha por e-mail: o gerente (ou o administrador, para visualizadores) define uma nova senha na aba Equipe.
 - Todos os perfis podem trocar a própria senha. Recuperação sem conhecimento da senha atual continua dependendo da gestão; para o gerente, o procedimento de contingência usa `npm run criar-gerente` após validação da identidade e autorização.
@@ -401,7 +401,7 @@ Cada avaliação tem o mesmo peso na nota média geral, mesmo que setores ou ver
 
 **NPS.** Na escala implementada, notas de 1 a 6 representam detratores, 7 ou 8 representam neutros e 9 ou 10 representam promotores. Os neutros entram no total de avaliações, mas não são somados a nenhum dos dois grupos subtraídos. O resultado é arredondado para um número inteiro e não deve ser lido como percentual de satisfação. Um NPS negativo indica mais detratores do que promotores entre os registros selecionados.
 
-A metodologia convencional utiliza escala de **0 a 10**, enquanto esta aplicação utiliza **1 a 10**. A fórmula do saldo é a mesma, mas o questionário atual é uma adaptação e não deve ser apresentado como uma implementação integral da escala convencional sem essa ressalva. Referência metodológica: [Bain — Measuring Your Net Promoter Score](https://www.netpromotersystem.com/about/measuring-your-net-promoter-score/).
+A metodologia convencional utiliza escala de **0 a 10**, enquanto esta aplicação utiliza **0 a 10**. A fórmula do saldo é a mesma, mas o questionário atual é uma adaptação e não deve ser apresentado como uma implementação integral da escala convencional sem essa ressalva. Referência metodológica: [Bain — Measuring Your Net Promoter Score](https://www.netpromotersystem.com/about/measuring-your-net-promoter-score/).
 
 **Satisfeitos.** O rótulo atual se refere a respostas, não a pessoas. Por exemplo, uma mesma avaliação com duas perguntas pode ter uma resposta satisfeita e outra insatisfeita. Assim, 58% de respostas satisfeitas não significa necessariamente que 58% dos respondentes foram classificados como satisfeitos. Notas 1, 2 e 3 permanecem no denominador, mas não no numerador.
 
@@ -422,7 +422,7 @@ Se o indicador anterior não puder ser calculado, aparece **“sem dados no per�
 | Visualização | Como interpretar |
 | --- | --- |
 | Avaliações ao longo do tempo | Quantidade de avaliações por dia nas janelas de 7 e 30 dias; por semana nas janelas de 90 dias e Todo o período. As semanas começam na segunda-feira. O eixo vertical mostra contagem, não qualidade do atendimento. |
-| Recomendação de 1 a 10 | Cada barra mostra quantas avaliações atribuíram aquela nota de recomendação. A soma das contagens corresponde ao total de avaliações selecionadas. |
+| Recomendação de 0 a 10 | Cada barra mostra quantas avaliações atribuíram aquela nota de recomendação. A soma das contagens corresponde ao total de avaliações selecionadas. |
 | Faixa de detratores, neutros e promotores | Mostra a proporção de cada grupo no total, com percentuais arredondados. Por arredondamento, os valores exibidos podem somar 99% ou 101%. |
 | Perfil dos respondentes | Distribuição por tipo de atendimento, turno e paciente ou familiar. Cada percentual usa o total de avaliações selecionadas como denominador. |
 | Aspectos positivos | Quantidade de avaliações que mencionaram cada alternativa positiva, dividida pelo total de avaliações do recorte para obter o percentual. |
@@ -444,7 +444,7 @@ A consulta é repetida a cada oito segundos enquanto a aba de Resultados está a
 
 A TV Wall consulta dados agregados a cada 30 segundos. Seus indicadores principais usam uma janela de 30 dias, o cartão Hoje corresponde às últimas 24 horas e o gráfico apresenta 14 dias. Esses intervalos não são todos iguais. As cores são critérios visuais definidos na aplicação, não certificações de qualidade: para nota média, verde a partir de 4, intermediário de 3 até menos de 4 e atenção abaixo de 3; para NPS, verde a partir de 50, intermediário de 0 até menos de 50 e atenção abaixo de 0; para satisfação, verde a partir de 80%, intermediário de 60% até menos de 80% e atenção abaixo de 60%.
 
-Na TV, os agrupamentos diários da API são feitos em UTC, enquanto os rótulos dos dias são montados no navegador. Isso pode causar diferenças próximas à meia-noite em relação ao gráfico diário do painel administrativo. Os totais da TV incluem avaliações de setores posteriormente desativados, mas sua lista por setor apresenta apenas os setores ativos; por isso, a soma das linhas visíveis pode ser menor que o total geral.
+Na TV, os agrupamentos diários da API são feitos em UTC, e os rótulos da TV também usam UTC, explicitado na tela. Isso pode causar diferenças próximas à meia-noite em relação ao gráfico diário do painel administrativo, que usa o fuso do navegador. Os totais da TV incluem avaliações de setores posteriormente desativados, mas sua lista por setor apresenta apenas os setores ativos; por isso, a soma das linhas visíveis pode ser menor que o total geral.
 
 ### Exemplo conferido em 29/10/2026
 
@@ -471,7 +471,7 @@ O exemplo abaixo documenta uma fotografia dos registros disponíveis durante a c
 - Deduplicação de alternativas repetidas dentro de uma mesma avaliação nos resumos de aspectos positivos e melhorias.
 - Padronização visual dos controles, com espaçamento, foco visível e adaptação a telas menores.
 - Menus de seleção personalizados em todos os campos de seleção simples do painel: tipografia legível, alternativas com espaçamento, destaque da escolha, indicação de abertura e suporte a teclado, busca por digitação, Escape e Tab. Os elementos `select` originais continuam armazenando valores e disparando os eventos utilizados pelos formulários existentes.
-- Novo controle de inclusão de perguntas com modelos iniciais editáveis, alternativas sugeridas para múltipla escolha e indicação do limite de 30 perguntas.
+- Novo controle de inclusão de perguntas com modelos iniciais editáveis, alternativas sugeridas para múltipla escolha e indicação do limite de 30 perguntas ativas.
 - Validação dos enunciados e das alternativas antes do envio; alternativas devem ter de 2 a 10 valores distintos, cada um com até 40 caracteres. Enunciados devem ter de 5 a 160 caracteres.
 - Bloqueio dos campos durante o salvamento e avisos ao tentar descartar alterações de perguntas ainda não salvas.
 - Botões Ligar e WhatsApp nos contatos autorizados, com normalização do número e prefixo brasileiro nos números locais de 10 ou 11 dígitos.
@@ -495,3 +495,8 @@ Ao interpretar ou comparar resultados, considere:
 - **Arredondamento:** médias e percentuais exibidos têm precisão menor que os valores usados nos cálculos. Não recalcule o NPS subtraindo apenas percentuais já arredondados quando houver acesso às contagens originais.
 
 Os principais pontos do código para auditoria são `frontend/src/pages/admin.js` (filtros, indicadores e gráficos), `src/services/avaliacoes.js` (resumo e leitura das respostas), `src/utils/util.js` (limites e perguntas padrão), `src/controller/admin.js` (resultado por pergunta e Excel) e `src/controller/public.js` (indicadores agregados da TV).
+
+
+### Atualização de 02/12/2026
+
+Swagger UI disponível em `/api-docs`, contrato em `/openapi.json`. Perguntas e contatos agora têm desativação reversível; as listagens principais ocultam inativos e os controles administrativos permitem reativar. O campo legado `remover` desativa perguntas, e `apagar` desativa contatos sem apagar telefone ou consentimento. Para contatos, a migração adiciona `avaliacoes.contato_ativo` com valor inicial 1. A TV usa dados agregados reais, exibe atividade recente e alterna grupos de até seis setores (quatro em telas de televisão/desktop) a cada 12 segundos. Cálculos compartilhados validam números finitos e retornam 0% para denominadores inválidos ou sem respostas. Detalhes da implementação e testes estão no relatório de 02/12/2026.

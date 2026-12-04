@@ -58,6 +58,10 @@ function run(file, args, options) {
   await ready(env.BASE_URL + '/api/saude');
   await run(process.execPath, ['--test', 'tests/security/seguranca.test.js'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
   await run(process.execPath, ['--test', 'tests/integration/relatorios.test.js'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
+  await run(process.execPath, ['--test', 'tests/e2e/swagger.test.cjs'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
+  await run(process.execPath, ['--test', 'tests/e2e/login.test.cjs'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
+  await run(process.execPath, ['--test', 'tests/e2e/nps.test.cjs'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
+  await run(process.execPath, ['--test', 'tests/e2e/tv-layout.test.cjs'], { cwd: PROJECT_ROOT, env, stdio: 'inherit' });
   const cookie = 'fhdod_token=' + jwt.sign({ id: created.insertId }, process.env.JWT_SECRET, { expiresIn: '10m' });
   const request = async route => { const r = await fetch(env.BASE_URL + route, { headers: { Cookie: cookie } }); assert.equal(r.status, 200); return r.json(); };
   const evaluations = await request('/api/admin/avaliacoes');
@@ -93,7 +97,7 @@ function run(file, args, options) {
   }
   await evaluate('F.p="all";updRes()');
   await until('document.querySelector("#rpq details") !== null');
-  assert.equal(await evaluate('document.querySelectorAll(".hc").length'), 10);
+  assert.equal(await evaluate('document.querySelectorAll(".hc").length'), 11);
   assert.equal(await evaluate('Array.from(document.querySelectorAll(".hist-track i")).every(el=>el.getBoundingClientRect().height<=el.parentElement.getBoundingClientRect().height+1)'), true);
   assert.equal(await evaluate('Array.from(document.querySelectorAll(".hist-track")).every(el=>el.getBoundingClientRect().width>15)'),true);
   await evaluate('setTab("ctt")');
@@ -118,9 +122,23 @@ function run(file, args, options) {
   assert.equal(await evaluate('QL[QL.length-2].tipo'), 'positivos');
   await evaluate('document.querySelector("#qsave").click()');
   await until('!QBUSY && document.querySelector("#qmsg").classList.contains("ok")');
+  const questionWithHistory = await evaluate('QL[QL.length-2].id');
+  await evaluate('(async()=>{const p=await api("GET","/api/perguntas");const d=await api("POST","/api/avaliacoes/iniciar",{setor:QS,aceite_privacidade:true,privacidade_versao:p.privacidade.versao});await api("PUT","/api/avaliacoes/"+d.token+"/resposta",{p:QL[QL.length-2].id,v:[]});})()');
   await evaluate('window.confirm=()=>true;document.querySelectorAll(".qe")[QL.length-2].querySelector("[data-a=del]").click();document.querySelector("#qsave").click()');
   await until('!QBUSY && document.querySelector("#qmsg").classList.contains("ok")');
-  assert.equal(await evaluate('QL.length'),initial);
+  assert.equal(await evaluate('QL.length'),initial+1, 'desativação mantém o cadastro');
+  assert.equal(await evaluate('QL.filter(q=>q.ativa).length'),initial);
+  const [[preservedQuestion]] = await connection.query('SELECT ativa FROM perguntas WHERE id=?', [questionWithHistory]);
+  const [[preservedResponses]] = await connection.query('SELECT COUNT(*) AS n FROM respostas WHERE pergunta_id=?', [questionWithHistory]);
+  assert.equal(preservedQuestion.ativa, 0);
+  assert.ok(preservedResponses.n > 0, 'respostas mantêm vínculo com pergunta desativada');
+  await evaluate('QSHOW=true;drawQ()');
+  assert.ok(await evaluate('document.querySelector(".qe.inactive [data-a=del]").textContent.includes("Reativar")'));
+  await evaluate('document.querySelector(".qe.inactive [data-a=del]").click();document.querySelector("#qsave").click()');
+  await until('!QBUSY && document.querySelector("#qmsg").classList.contains("ok")');
+  assert.equal(await evaluate('QL.filter(q=>q.ativa).length'),initial+1);
+  await evaluate('document.querySelectorAll(".qe")[QL.length-2].querySelector("[data-a=del]").click();document.querySelector("#qsave").click()');
+  await until('!QBUSY && document.querySelector("#qmsg").classList.contains("ok")');
   await evaluate('setTab("res");F.p="all";updRes()'); await until('document.querySelector(".hist") !== null');
   fs.mkdirSync(SCREENSHOTS, { recursive:true });
   let screenshot = await cdp('Page.captureScreenshot', { format:'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(SCREENSHOTS, 'admin-desktop.png'), Buffer.from(screenshot.data,'base64'));
@@ -239,6 +257,7 @@ function run(file, args, options) {
       await evaluate('fila');
       verificadas++;
     }
+    console.log('Seleção múltipla: setor ' + setor.id + ' verificado.');
   }
   console.log('Seleção múltipla: '+verificadas+' perguntas verificadas em '+questionarios.length+' setores, com persistência no banco.');
   for (const query of ['geral=1','setor=rx&nome=Raio-X','todos=1']) {
@@ -262,6 +281,15 @@ function run(file, args, options) {
   for (const width of [360,768,1280]) {
     await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===360});
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'TV: '+width);
+  }
+  for (const [width,height] of [[1920,1080],[1366,768]]) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await evaluate('paint(TVDATA)');
+    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'TV grande: '+width);
+    assert.equal(await evaluate('document.documentElement.scrollHeight<=innerHeight+1'),true,'TV sem rolagem: '+width);
+    assert.equal(await evaluate('/NaN|Infinity/.test(document.querySelector("#tv").textContent)'),false);
+    const shot = await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+    fs.writeFileSync(path.join(SCREENSHOTS,'tv-'+width+'.png'),Buffer.from(shot.data,'base64'));
   }
   assert.deepEqual(errors,[]);
   console.log('Navegador: painel, senhas e pesquisa com aceite LGPD, recusa sem coleta e envio sem telefone OK.');

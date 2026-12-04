@@ -64,7 +64,7 @@ test('Segurança de contas e trilha de auditoria', async t => {
   });
   await t.test('Auditoria cobre alterações de perguntas, setores e contatos',async()=>{
     const [events]=await pool.query('SELECT DISTINCT acao FROM auditoria');
-    for (const action of ['perguntas.alteradas','setor.criado','setor.renomeado','setor.desativado','contato.atualizado','telefone.apagado','usuario.criado']) {
+    for (const action of ['perguntas.alteradas','setor.criado','setor.renomeado','setor.desativado','contato.atualizado','contato.desativado','contato.reativado','usuario.criado']) {
       assert.ok(events.some(x=>x.acao===action), action);
     }
   });
