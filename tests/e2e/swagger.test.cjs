@@ -9,7 +9,7 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { pool } = require('../../src/db');
 
-test('Swagger UI carrega as 28 operações no navegador com Helmet/CSP habilitados', { timeout: 60000 }, async t => {
+test('Swagger UI carrega as 29 operações no navegador com Helmet/CSP habilitados', { timeout: 60000 }, async t => {
   const originalQuery = pool.query;
   pool.query = () => { throw new Error('Swagger não deve consultar o banco'); };
   const server = app.listen(0, '127.0.0.1');
@@ -22,7 +22,7 @@ test('Swagger UI carrega as 28 operações no navegador com Helmet/CSP habilitad
     execFile(browser, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--virtual-time-budget=10000', '--dump-dom', `http://127.0.0.1:${server.address().port}/api-docs`], { windowsHide: true, maxBuffer: 8 * 1024 * 1024, timeout: 45000 }, (error, stdout) => error ? reject(error) : resolve(stdout));
   });
   assert.ok(html.includes('FHDOD · API de avaliação do atendimento'));
-  assert.equal((html.match(/class="opblock opblock-/g) || []).length, 28);
+  assert.equal((html.match(/class="opblock opblock-/g) || []).length, 29);
   assert.ok(!html.includes('Failed to load API definition'));
   assert.ok(!html.includes('class="errors-wrapper"'));
 });

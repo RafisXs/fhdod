@@ -97,6 +97,17 @@ exports.perguntas = async (req, res) => {
   res.json(rows.map((q) => ({ ...q, opcoes: asJson(q.opcoes), ativa: !!q.ativa })));
 };
 
+exports.historicoPerguntas = async (req, res) => {
+  const setor = String(req.params.setor);
+  if (!SETOR_RE.test(setor) || !podeSetor(req.user, setor)) return erro(res, 403, 'Você não gerencia este setor.');
+  const [rows] = await pool.query(`SELECT a.id, DATE_FORMAT(a.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
+    u.nome AS usuario, a.detalhes FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
+    WHERE a.acao = 'perguntas.alteradas' AND a.recurso = 'setor' AND a.recurso_id = ?
+    ORDER BY a.id DESC LIMIT 30`, [setor]);
+  res.set('Cache-Control', 'no-store');
+  res.json(rows.map((item) => ({ ...item, detalhes: asJson(item.detalhes) })));
+};
+
 // Salva a lista completa de perguntas do setor, na ordem em que vem:
 //  - itens com "id" atualizam a pergunta; itens sem "id" são perguntas novas;
 // "remover: true" é aceito por compatibilidade e desativa, sem apagar a pergunta.
@@ -104,8 +115,9 @@ exports.perguntas = async (req, res) => {
 exports.salvarPerguntas = async (req, res) => {
   const setor = String(req.params.setor);
   if (!SETOR_RE.test(setor) || !podeSetor(req.user, setor)) return erro(res, 403, 'Você não gerencia este setor.');
-  const [atuais] = await pool.query('SELECT id, tipo, texto, opcoes, ativa FROM perguntas WHERE setor_id = ?', [setor]);
+  const [atuais] = await pool.query('SELECT id, tipo, texto, opcoes, ativa FROM perguntas WHERE setor_id = ? ORDER BY ordem', [setor]);
   if (!atuais.length) return erro(res, 404, 'Setor não encontrado.');
+  const snapshotAnterior = atuais.map((q, i) => ({ id: q.id, ordem: i + 1, texto: q.texto, tipo: q.tipo, opcoes: asJson(q.opcoes), ativa: !!q.ativa }));
   const porId = new Map(atuais.map((q) => [q.id, q]));
   const lista = Array.isArray(req.body && req.body.perguntas) ? req.body.perguntas : null;
   if (!lista || !lista.length) return erro(res, 400, 'Dados inválidos.');
@@ -155,7 +167,8 @@ exports.salvarPerguntas = async (req, res) => {
       else await conn.query('INSERT INTO perguntas (setor_id, ordem, texto, tipo, opcoes, ativa) VALUES (?,?,?,?,?,?)', [setor, tmp, q.texto, q.tipo, q.opcoes, q.ativa]);
     }
     await conn.query('UPDATE perguntas SET ordem = ordem - 500 WHERE setor_id = ? AND ordem > 500', [setor]);
-    await auditar(conn, req, 'perguntas.alteradas', 'setor', setor);
+    const snapshotNovo = mantidas.map((q, i) => ({ id: q.id, ordem: i + 1, texto: q.texto, tipo: q.tipo, opcoes: asJson(q.opcoes), ativa: !!q.ativa }));
+    await auditar(conn, req, 'perguntas.alteradas', 'setor', setor, { anterior: snapshotAnterior, nova: snapshotNovo });
     await conn.commit();
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
   res.json({ ok: true });

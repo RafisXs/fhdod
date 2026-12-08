@@ -39,3 +39,5 @@ npm run lint
 ```
 
 Verifica os JavaScript próprios em `src/`, `frontend/src/`, `scripts/` e `tests/`. A biblioteca de terceiros em `vendor/` é preservada e não é modificada por essa verificação.
+
+Teste isolado da navegacao administrativa usa respostas simuladas e nao acessa MySQL. Execute o comando test:admin-nav com npm. Ele verifica os itens do menu por perfil, a previa do formulario, o historico de versoes e o menu em telas pequenas.

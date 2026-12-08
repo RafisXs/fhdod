@@ -19,6 +19,8 @@ A interface utiliza HTML, CSS e JavaScript nativo. Os HTMLs carregam seus script
 
 O roteamento HTTP está em `src/routes/pages.js`. Os endereços são `/`, `/admin`, `/qr.html`, `/tv.html` e `/privacidade.html`.
 
+Na area restrita, frontend/src/pages/admin.js monta a navegacao lateral conforme o perfil carregado pela API; as rotas continuam protegidas no backend. frontend/src/assets/styles/admin-sidebar.css concentra o menu responsivo, o estado recolhido e a previa do formulario. O editor consulta e grava versoes das perguntas na tabela de auditoria existente, sem criar tabela nem alterar o schema MySQL.
+
 ## Estado e comportamentos reutilizáveis
 
 Atualmente o estado pertence a cada página. Comportamentos reutilizáveis devem ser funções JavaScript simples; estado compartilhado deve ser organizado em módulos pequenos quando houver uma necessidade concreta. Não há dependência de React ou biblioteca de gerenciamento de estado.

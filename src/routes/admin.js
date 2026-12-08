@@ -18,6 +18,7 @@ r.get('/auditoria', exigirPapel('gerente'), c.auditoria);
 r.get('/andamento', c.andamento);
 r.patch('/avaliacoes/:id/contato', equipe, c.contato);
 r.get('/perguntas/:setor', equipe, c.perguntas);
+r.get('/perguntas/:setor/historico', equipe, c.historicoPerguntas);
 r.put('/perguntas/:setor', equipe, c.salvarPerguntas);
 r.get('/setores', c.setores);
 r.post('/setores', exigirPapel('gerente'), c.criarSetor);

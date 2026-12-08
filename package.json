@@ -11,6 +11,7 @@
     "test": "node --test tests/api/api.test.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:swagger": "node --test tests/e2e/swagger.test.cjs",
+    "test:admin-nav": "node --test tests/e2e/admin-sidebar.test.cjs",
     "test:tv": "node --test tests/e2e/tv-layout.test.cjs",
     "test:nps": "node --test tests/e2e/nps.test.cjs",
     "test:volume": "node --test tests/integration/relatorios.test.js",

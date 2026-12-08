@@ -91,7 +91,7 @@ function loadData(cb) {
   return page(null).then(function (complete) { if (!complete || request !== DATA_REQUEST || ME !== me) return; DATA = rows; LOADERR = null; UPDT = new Date(); cb(); })
     .catch(function (e) { if (request !== DATA_REQUEST || ME !== me || falhou(e)) return; DATA = []; LOADERR = e; UPDT = new Date(); cb(); });
 }
-function updBadge() { var n = DATA.filter(function (r) { return r.telefone && r.contato_status === "pendente"; }).length, b = $("t-ctt"); if (b) b.textContent = "Contatos" + (n ? " (" + n + ")" : ""); }
+function updBadge() { var n = DATA.filter(function (r) { return r.telefone && r.contato_status === "pendente"; }).length, b = $("t-ctt"), label = b && b.querySelector("span"); if (label) label.textContent = "Contatos" + (n ? " (" + n + ")" : ""); }
 
 /* ---------- Login e estrutura ---------- */
 function boot() {
@@ -131,11 +131,23 @@ function loginView(aviso) {
 }
 
 function shell() {
-  var tabs = [["res", "Resultados"]].concat(isV() ? [] : [["ctt", "Contatos"], ["per", "Perguntas"]].concat(isG() ? [["set", "Setores"], ["audit", "Auditoria"]] : []).concat([["eq", "Equipe"]])).concat([["senha", "Alterar minha senha"]]);
-  draw('<section class="workspace-heading"><div><span class="eyebrow">FHDOD · Experiência do paciente</span><h1>Painel de gestão</h1><p>Indicadores, acompanhamento e configuração da pesquisa.</p></div>' + UI.badge("Ambiente administrativo") + '</section><div class="dtop"><p class="who"><strong>' + esc(ME.nome) + '</strong><br><span class="mut">' + esc(papelTxt(ME)) + '</span></p><span class="sp"></span>' + (isG() ? '<a class="ghost" href="/api/admin/tv" target="_blank" rel="noopener">TV Wall</a>' : "") + '<button class="ghost" id="out">Sair</button></div><nav class="tabs" aria-label="Seções">' + tabs.map(function (t) { return '<button id="t-' + t[0] + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '</nav><div id="tab"><p class="mut">Carregando…</p></div>');
+  var grupos = [
+    { titulo: "Visão geral", itens: [["res", "Painel e indicadores", "M0 3h20v18H0z M4 15l4-4 3 2 5-6"]] },
+    { titulo: "Gestão", itens: isV() ? [] : [["per", "Perguntas", "M6 2h9l4 4v16H5V2z M8 12h8 M8 16h8"], ["eq", "Equipe", "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 11a4 4 0 0 0 0-8"]] },
+    { titulo: "Administração", itens: isV() ? [] : [["ctt", "Contatos", "M4 4h16v16H4z M4 7l8 6 8-6"]].concat(isG() ? [["set", "Setores", "M3 21h18 M5 21V5l7-3 7 3v16 M9 9h1 M14 9h1 M9 13h1 M14 13h1"], ["audit", "Auditoria", "M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5"]] : []) },
+    { titulo: "Minha conta", itens: [["senha", "Alterar senha", "M7 11V7a5 5 0 0 1 10 0v4 M5 11h14v10H5z"]] }
+  ];
+  var menu = grupos.map(function (g) { return g.itens.length ? '<div class="admin-nav-group"><p>' + g.titulo + '</p>' + g.itens.map(function (t) { return '<button class="admin-nav-item" id="t-' + t[0] + '" data-t="' + t[0] + '" title="' + t[1] + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + t[2] + '"></path></svg><span>' + t[1] + '</span></button>'; }).join("") + '</div>' : ""; }).join("");
+  draw('<div class="admin-shell"><aside class="admin-sidebar" id="admin-sidebar"><div class="sidebar-brand"><span class="brand-mark" aria-hidden="true">F</span><div class="brand-copy"><strong>FHDOD</strong><small>Área administrativa</small></div><button class="sidebar-collapse" id="collapse-nav" type="button" aria-label="Recolher menu" title="Recolher menu">‹</button></div><nav class="admin-nav" aria-label="Navegação administrativa">' + menu + '</nav><div class="sidebar-user"><span class="user-avatar" aria-hidden="true">' + esc(String(ME.nome || "U").trim().charAt(0).toUpperCase()) + '</span><span class="user-copy"><strong>' + esc(ME.nome) + '</strong><small>' + esc(papelTxt(ME)) + '</small></span></div><button class="sidebar-logout" id="out">Sair da conta <span aria-hidden="true">↗</span></button></aside><button class="sidebar-backdrop" id="nav-backdrop" aria-label="Fechar menu" hidden></button><section class="admin-content"><div class="mobile-nav-top"><button class="ghost" id="open-nav" aria-expanded="false" aria-controls="admin-sidebar">☰ Menu</button><span>FHDOD · Área administrativa</span></div><section class="workspace-heading"><div><span class="eyebrow">FHDOD · Experiência do paciente</span><h1>Painel de gestão</h1><p>Indicadores, acompanhamento e configuração da pesquisa.</p></div>' + UI.badge("Ambiente administrativo") + '</section><div class="dtop"><p class="who"><strong>' + esc(ME.nome) + '</strong><br><span class="mut">' + esc(papelTxt(ME)) + '</span></p><span class="sp"></span>' + (isG() ? '<a class="ghost" href="/api/admin/tv" target="_blank" rel="noopener">TV Wall</a>' : "") + '</div><div id="tab"><p class="mut">Carregando…</p></div></section></div>');
   app.classList.add("wide");
+  var side = $("admin-sidebar"), backdrop = $("nav-backdrop");
+  try { if (localStorage.getItem("fhdod-nav-collapsed") === "1") app.classList.add("nav-collapsed"); } catch (e) {}
+  $("collapse-nav").onclick = function () { var collapsed = app.classList.toggle("nav-collapsed"); try { localStorage.setItem("fhdod-nav-collapsed", collapsed ? "1" : "0"); } catch (e) {} this.setAttribute("aria-label", collapsed ? "Expandir menu" : "Recolher menu"); this.title = collapsed ? "Expandir menu" : "Recolher menu"; };
+  function closeNav() { app.classList.remove("nav-open"); $("open-nav").setAttribute("aria-expanded", "false"); backdrop.hidden = true; }
+  $("open-nav").onclick = function () { app.classList.add("nav-open"); this.setAttribute("aria-expanded", "true"); backdrop.hidden = false; side.querySelector("button[data-t]").focus(); };
+  backdrop.onclick = closeNav;
   $("out").onclick = function () { pararVivo(); api("POST", "/api/logout").then(function () { ME = null; DATA = []; UPDT = null; loginView(); }, function () { loginView(); }); };
-  document.querySelectorAll(".tabs button").forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
+  document.querySelectorAll(".admin-nav button[data-t]").forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); closeNav(); }; });
   loadData(function () { updBadge(); setTab(TAB); });
 }
 function setTab(t) {
@@ -144,7 +156,7 @@ function setTab(t) {
   QDIRTY = false;
   TAB = t;
   pararVivo();
-  document.querySelectorAll(".tabs button").forEach(function (b) { if (b.dataset.t === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  document.querySelectorAll(".admin-nav button[data-t]").forEach(function (b) { if (b.dataset.t === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   ({ res: viewRes, ctt: viewCtt, per: viewPer, set: viewSet, eq: viewEq, senha: viewSenha, audit: viewAuditoria })[t]();
   if (t === "res") iniciarVivo();
 }
@@ -278,8 +290,22 @@ function loadQ(depois) {
   return api("GET", "/api/admin/perguntas/" + setor).then(function (qs) {
     if (TAB !== "per" || QS !== setor || $("qed") !== target) return;
     QL = qs.map(function (q) { return { id: q.id, texto: q.texto, tipo: q.tipo, opcoesTxt: (q.opcoes || []).join("\n"), ativa: q.ativa }; });
-    QDIRTY = false; drawQ(); if (depois) depois();
+    QDIRTY = false; drawQ(); carregarHistoricoPerguntas(setor); if (depois) depois();
   }).catch(function (e) { if (!falhou(e) && $("qed") === target && QS === setor && target) target.innerHTML = '<div class="note">' + esc(e.message) + "</div>"; });
+}
+function carregarHistoricoPerguntas(setor) {
+  var target = $("qhistory-body"); if (!target) return;
+  target.innerHTML = '<p class="mut">Carregando histórico…</p>';
+  api("GET", "/api/admin/perguntas/" + setor + "/historico").then(function (items) {
+    if (TAB !== "per" || QS !== setor || !(target = $("qhistory-body"))) return;
+    if (!items.length) { target.innerHTML = '<div class="empty-state"><strong>Nenhuma versão registrada ainda</strong><p>As próximas alterações salvas aparecerão aqui.</p></div>'; return; }
+    function lista(rows) { return '<ol class="version-questions">' + rows.map(function (q) { return '<li><strong>' + q.ordem + '. ' + esc(q.texto) + '</strong><span>' + esc(TIPO_TXT[q.tipo] || q.tipo) + ' · ' + (q.ativa ? 'Ativa' : 'Desativada') + (q.opcoes && q.opcoes.length ? ' · ' + esc(q.opcoes.join(', ')) : '') + '</span></li>'; }).join("") + '</ol>'; }
+    target.innerHTML = items.map(function (item, i) {
+      var d = item.detalhes, stamp = new Date(item.criado_em), when = Number.isNaN(stamp.getTime()) ? "Data indisponível" : stamp.toLocaleString("pt-BR");
+      var snapshots = d && d.anterior && d.nova ? '<details class="version-detail"><summary>Ver perguntas antes e depois</summary><div class="version-columns"><div><h4>Antes</h4>' + lista(d.anterior) + '</div><div><h4>Depois</h4>' + lista(d.nova) + '</div></div></details>' : '<p class="mut">Registro antigo; detalhes da versão não estavam disponíveis.</p>';
+      return '<article class="version-entry"><div><strong>Versão registrada em ' + esc(when) + '</strong><span> por ' + esc(item.usuario || "conta desativada") + '</span></div>' + snapshots + '</article>';
+    }).join("");
+  }).catch(function (e) { if (!falhou(e) && $("qhistory-body")) $("qhistory-body").innerHTML = '<p class="err" role="alert">Não foi possível carregar o histórico: ' + esc(e.message) + '</p>'; });
 }
 function qmsg(t, ok) { var m = $("qmsg"); if (m) { m.className = "msg" + (ok ? " ok" : ""); m.textContent = t; } }
 function drawQ() {
@@ -292,7 +318,7 @@ function drawQ() {
       '<div class="fld"><label for="qt' + i + '">Texto da pergunta</label><input id="qt' + i + '" class="qt" maxlength="160" value="' + esc(q.texto) + '"></div>' +
       (nps ? '<p class="mut" style="margin:0">Escala de recomendação de 0 a 10. Pergunta obrigatória, que não pode ser desativada.</p>'
         : '<div class="fld">' + sel("qk" + i, "Tipo de resposta", TIPOS, q.tipo) + '</div><div class="fld qo-w"' + (ch ? "" : " hidden") + '><label for="qo' + i + '">Opções (uma por linha, de 2 a 10)</label><textarea id="qo' + i + '" class="qo" rows="5">' + esc(q.opcoesTxt) + '</textarea></div><label class="sh"><input type="checkbox" class="qa"' + (q.ativa ? " checked" : "") + "> Mostrar esta pergunta na pesquisa</label>") + "</fieldset>";
-  }).join("") + '<section class="pnl qadd"><h3>Adicionar nova pergunta</h3><p class="mut">Selecione o formato da resposta e adicione a pergunta ao formulário deste setor.</p><div class="row qadd-controls">' + sel("qnt", "Formato da resposta", TIPOS, "escala") + '<button type="button" class="btn" id="qadd"' + (n >= MAXQ ? " disabled" : "") + '>+ Adicionar pergunta</button></div><p class="mut qcount" role="status">' + n + " de " + MAXQ + ' perguntas cadastradas.' + (n >= MAXQ ? ' Limite de perguntas atingido.' : '') + '</p></section><div class="row"><button type="button" class="btn" id="qsave">Salvar alterações</button></div><p class="msg" id="qmsg" role="status"></p>';
+  }).join("") + '<section class="pnl qadd"><h3>Adicionar nova pergunta</h3><p class="mut">Selecione o formato da resposta e adicione a pergunta ao formulário deste setor.</p><div class="row qadd-controls">' + sel("qnt", "Formato da resposta", TIPOS, "escala") + '<button type="button" class="btn" id="qadd"' + (n >= MAXQ ? " disabled" : "") + '>+ Adicionar pergunta</button></div><p class="mut qcount" role="status">' + n + " de " + MAXQ + ' perguntas cadastradas.' + (n >= MAXQ ? ' Limite de perguntas atingido.' : '') + '</p></section><div class="row q-actions"><button type="button" class="ghost" id="qpreview">Visualizar prÃ©via</button><button type="button" class="btn" id="qsave">Salvar alterações</button></div><p class="msg" id="qmsg" role="status"></p><section class="pnl question-history"><h3>Histórico de versões</h3><p class="mut">Registro das mudanças feitas neste setor. As versões antigas sem snapshot seguem identificadas.</p><div id="qhistory-body"><p class="mut">Carregando histórico…</p></div></section>';
   $("qshow").onchange = function () { QSHOW = this.checked; drawQ(); };
   var box = $("qed");
   box.oninput = function (e) {
@@ -308,6 +334,7 @@ function drawQ() {
   };
   box.onclick = function (e) {
     var b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.id === "qpreview") { previewQ(); return; }
     if (b.id === "qadd") {
       if (QL.filter(function (q) { return q.ativa; }).length >= MAXQ) return;
       var t = $("qnt").value;
@@ -324,6 +351,21 @@ function drawQ() {
       QDIRTY = true; QL[i].ativa = !QL[i].ativa; drawQ();
     }
   };
+}
+function previewQ() {
+  var questions = QL.filter(function (q) { return q.ativa; });
+  function sample(q) {
+    if (q.tipo === "nps") return '<div class="preview-scale" aria-label="Escala de 0 a 10">' + Array.from({ length: 11 }, function (_, i) { return '<span>' + i + '</span>'; }).join("") + '</div><p class="mut">0 = pouco provável · 10 = muito provável</p>';
+    if (q.tipo === "escala") return '<div class="preview-scale preview-five" aria-label="Escala de satisfação de 1 a 5">' + [1, 2, 3, 4, 5].map(function (i) { return '<span>' + i + '</span>'; }).join("") + '</div>';
+    return '<div class="preview-options">' + q.opcoesTxt.split("\n").map(function (o) { return o.trim(); }).filter(Boolean).map(function (o) { return '<span><i aria-hidden="true"></i>' + esc(o) + '</span>'; }).join("") + '</div>';
+  }
+  var dialog = document.createElement("dialog"); dialog.className = "question-preview"; dialog.setAttribute("aria-labelledby", "preview-title");
+  dialog.innerHTML = '<div class="preview-head"><div><span class="eyebrow">Prévia do formulário</span><h2 id="preview-title">' + esc(sname(QS)) + '</h2><p class="mut">Esta visualização usa as alterações atuais e não envia respostas.</p></div><button type="button" class="ghost" data-close-preview aria-label="Fechar prévia">Fechar</button></div><div class="preview-questions">' + (questions.length ? questions.map(function (q, i) { return '<section class="preview-question"><span class="preview-number">' + (i + 1) + '</span><div><h3>' + esc(q.texto) + '</h3>' + sample(q) + '</div></section>'; }).join("") : '<div class="empty-state"><strong>Nenhuma pergunta ativa</strong><p>Ative ou adicione uma pergunta para visualizar o formulário.</p></div>') + '</div><div class="row preview-foot"><button type="button" class="btn" data-close-preview>Voltar ao editor</button></div>';
+  document.body.appendChild(dialog);
+  dialog.querySelectorAll("[data-close-preview]").forEach(function (b) { b.onclick = function () { dialog.close(); }; });
+  dialog.addEventListener("close", function () { dialog.remove(); });
+  dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
+  dialog.showModal();
 }
 function salvarQ() {
   for (var i = 0; i < QL.length; i++) {
